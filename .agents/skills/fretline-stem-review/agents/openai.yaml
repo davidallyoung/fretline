@@ -1,0 +1,4 @@
+interface:
+  display_name: "Fretline Stem Review"
+  short_description: "Compare separated instruments on the same audio passage"
+  default_prompt: "Use $fretline-stem-review to compare the guitar stems for bleed and missing notes."

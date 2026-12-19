@@ -1,0 +1,4 @@
+interface:
+  display_name: "Fretline Tab QA"
+  short_description: "Check guitar pitches, fret positions and playback timing"
+  default_prompt: "Use $fretline-tab-qa to locate where the tab stops matching the guitar audio."
