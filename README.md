@@ -55,3 +55,11 @@ Only the ONNX asset is used from the Basic Pitch wheel. The Python interface and
 Run `.\.venv\Scripts\python.exe -m unittest discover -v` from this folder. To run the optional browser test with Chrome installed, start the server, install Playwright with `uv pip install playwright`, then run `.\.venv\Scripts\python.exe smoke.py`. It submits the generated demo as a fresh upload and checks playback, separation, alternate tuning, capo, channel selection and export. Screenshots go under `.session`.
 
 For the initial experiments and alternative model choices see [RESEARCH.md](RESEARCH.md).
+
+## Review Codex sessions locally
+
+This repository uses [Entire](https://docs.entire.com/guides/sessions/overview) to link Codex sessions to commits. Checkpoints can include prompts, responses and tool output. They stay in this clone on a normal `git push`. The `Entire-Checkpoint` ID in the commit message goes with the commit. Avoid `git push --mirror` or explicitly pushing `refs/entire/` to the public remote.
+
+For each new Windows clone, [install Entire](https://docs.entire.com/installation), open a fresh PowerShell in the repository and run `entire enable --agent codex --skip-push-sessions --telemetry=false --yes` to install the Git hooks. Restart Codex, review and trust the hooks from `.codex/hooks.json` in **Settings > Hooks** or `/hooks` in the CLI, then start a new session.
+
+Use `entire status --detailed` to check capture and confirm automatic checkpoint pushing is disabled. Run `entire session list` to browse past work and `entire checkpoint explain <commit>` to inspect the session behind a commit made in this clone.
