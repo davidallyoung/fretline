@@ -252,7 +252,7 @@ def check_playback(page):
     page.wait_for_function("document.querySelector('audio').readyState>=2")
     assert abs(audio.evaluate("el=>el.currentTime") - onset) < .01
     page.click("#tabPlay")
-    for source, suffix in (("listenStem", "/sw/guitar"), ("listenMix", "/mix")):
+    for source, suffix in (("listenStem", "/mega/keys"), ("listenMix", "/mix")):
         page.wait_for_function("t=>document.querySelector('audio').currentTime>t+.25", arg=onset)
         onset = audio.evaluate("el=>el.currentTime")
         page.click("#" + source)
@@ -270,19 +270,17 @@ def check_wav(page, mix):
     stem, rate = sf.read(download.value.path(), dtype="float32")
     original, original_rate = sf.read(mix, dtype="float32")
     assert rate == original_rate == 44100 and stem.shape == original.shape == (16 * rate, 2)
-    # This synthetic riff is very quiet in SW's guitar estimate. Check both
-    # channels against the actual level reported for the selected instrument.
     peak = np.max(np.abs(stem), axis=0)
     assert np.all((peak > 0) & (peak < 1)), f"Silent or clipped channel, peaks {peak}"
     level = 10 * np.log10(np.mean(stem ** 2))
-    displayed = int(page.inner_text('[data-part="guitar"] small').split()[0])
+    displayed = int(page.inner_text('[data-part="keys"] small').split()[0])
     assert abs(level - displayed) < 1, (level, displayed)
-    assert not np.allclose(stem, original, atol=.0001), "Guitar WAV returned the full mix"
-    print("Downloaded stereo guitar WAV", stem.shape, rate, "Hz", displayed, "dBFS")
+    assert not np.allclose(stem, original, atol=.0001), "Keys WAV returned the full mix"
+    print("Downloaded stereo Keys WAV", stem.shape, rate, "Hz", displayed, "dBFS")
 
 
 def check_export(page, text):
-    assert "mix - BS-RoFormer - All guitars - Left" in text.splitlines()[0]
+    assert "mix - MVSep Mega - Keys - Left" in text.splitlines()[0]
     assert "D2 G#2 B2 F#3 B3 Eb4" in text and "Capo 1" in text
     rows = [line.split("|") for line in text.splitlines() if "|" in line]
     labels = ["Eb", "B", "F#", "B", "G#", "D"]
@@ -320,12 +318,9 @@ def exercise(pw, url, mix, output):
         page.goto(url)
         expect(page.locator("#parts")).to_be_visible(timeout=180000)
         if page.inner_text("#title") == "Saved song":
-            expect(page.locator('[data-model="mega"]')).to_have_attribute("aria-pressed","true")
-            page.click('[data-model="sw"]')
-            page.click('[data-part="guitar"]')
+            page.click("#mix")
             page.click("#play")
             page.wait_for_function("document.querySelector('audio').currentTime>.3")
-            page.click('[data-model="mega"]')
             page.click('[data-part="electric-guitar"]')
             page.wait_for_function("document.querySelector('audio').currentTime>.6")
             assert page.locator("audio").get_attribute("src").endswith("/mega/electric-guitar")
@@ -367,8 +362,8 @@ def exercise(pw, url, mix, output):
             page.click("#tabPlay")
             page.select_option("#tuning", label="E Standard")
             page.click('[data-part="back-vocal"]')
-            page.click('[data-model="sw"]')
-            page.click('[data-part="lead"]')
+            page.click('[data-part="electric-guitar"]')
+            expect(page.locator("#detector")).to_have_value("chords")
             page.click("#generate")
             expect(page.locator("#export")).to_be_enabled(timeout=60000)
             page.select_option("#filter",value="0")
@@ -377,8 +372,8 @@ def exercise(pw, url, mix, output):
         expect(page.locator("#export")).to_be_enabled()
         expect(page.locator("#title")).to_have_text("Night Drive")
         expect(page.locator("#notice")).to_be_hidden()
-        expect(page.locator("#models button")).to_have_count(2)
-        expect(page.locator('[data-model="mega"]')).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("[data-model]")).to_have_count(0)
+        expect(page.locator("#summary")).to_contain_text("MVSep Mega")
         expect(page.locator("#stem")).to_have_attribute("href", "/audio/demo/mega/keys")
         check_opening(page)
         page.screenshot(path=output / "studio.png",full_page=True)
@@ -422,17 +417,18 @@ def exercise(pw, url, mix, output):
         expect(page.locator("#rhythm")).to_contain_text("120 BPM · 4/4")
         expect(page.locator("#export")).to_be_disabled()
         expect(page.locator(".fret")).to_have_count(0)
-        expect(page.locator('[data-model="mega"]')).to_have_attribute("aria-pressed", "true")
-        page.click('[data-model="sw"]')
+        expect(page.locator("#split")).to_be_visible()
+        page.locator(".player").screenshot(path=output / "before-split.png")
         page.click("#split")
         expect(page.locator("#generate")).to_be_enabled(timeout=180000)
         expect(page.locator("#notice")).to_be_hidden()
-        page.click('[data-part="rhythm"]')
+        expect(page.locator("#stem")).to_have_attribute("href", re.compile("/mega/keys$"))
+        page.click('[data-part="bass"]')
         expect(page.locator("#stem")).to_have_attribute("href",page.locator("audio").get_attribute("src"))
-        assert page.locator("audio").get_attribute("src").endswith("/rhythm")
+        assert page.locator("audio").get_attribute("src").endswith("/mega/bass")
         page.click('[data-part="drums"]')
         expect(page.locator("#generate")).to_be_disabled()
-        page.click('[data-part="guitar"]')
+        page.click('[data-part="keys"]')
         check_wav(page, mix)
         print("Tuning choices", ascii(page.locator("#tuning option").all_text_contents()))
         page.select_option("#tuning", label="Custom")

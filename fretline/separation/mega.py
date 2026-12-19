@@ -15,7 +15,7 @@ from fretline.paths import MODELS_DIR
 URL = "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt"
 SHA256 = "c62820893bbf86d4e734f966bd142d9157cfc8bb8e79e9d8f9ea553f3ff3519f"
 WEIGHTS = MODELS_DIR / "mega.ckpt"
-# Order from the official v1.0.21 YAML. Use the same 'vocals' key as the other engines.
+# Order from the official v1.0.21 YAML.
 STEMS = tuple("""accordion acoustic-guitar back-vocal banjo bass bassoon bells bowed_strings
 brass cello clarinet congas digital-piano dobro double-bass drums electric-guitar flute
 french-horn glockenspiel guitar harmonica harp harpsichord hh keys kick lead-vocal mandolin

@@ -8,7 +8,7 @@ import torch
 
 from fretline.audio.demo import synthesize
 from fretline.audio.io import describe
-from fretline.separation.pipeline import MODELS, separate
+from fretline.separation.pipeline import STEMS, separate
 from fretline.tablature.fingering import FRETS, assign
 from fretline.transcription import rhythm, tonality
 from fretline.transcription.detection import detect
@@ -35,43 +35,40 @@ class Track:
         self.folder = None
         self.mix = path / "mix.wav"
         self.info = {}
-        self.versions = {}
+        self.stems = {}
+        self.directory = path / "mega"
         self.events = {}
-        self.warning = None
         self.status = {"stage": "Queued", "progress": 0}
 
-    def directory(self, model):
-        return self.path / model
+    def part_path(self, part):
+        return self.directory / (part + ".wav")
 
-    def part_path(self, part, model):
-        return self.directory(model) / (part + ".wav")
+    def collect(self):
+        self.stems = {name: describe(self.part_path(name))
+                      for name in STEMS if self.part_path(name).is_file()}
 
-    def collect(self, model):
-        outputs = {name: describe(self.part_path(name, model))
-                   for name in MODELS[model] if self.part_path(name, model).is_file()}
-        if outputs:
-            self.versions[model] = outputs
+    def ready(self, tab=None):
+        versions = {"mega": self.stems} if self.stems else {}
+        self.status = dict(ready=True, versions=versions, tab=tab)
 
-    def split(self, model, update):
-        self.warning = None
-        target = self.directory(model)
-        target.mkdir(exist_ok=True)
+    def split(self, update):
+        self.directory.mkdir(exist_ok=True)
         update("Loading separation model", 0)
         with TemporaryDirectory(dir=self.path) as staging:
             work = Path(staging)
-            self.warning = separate(self.mix, work, model, update)
-            for name in MODELS[model]:
+            separate(self.mix, work, update)
+            for name in STEMS:
                 wav = work / (name + ".wav")
                 if wav.exists():
-                    wav.replace(self.part_path(name, model))
+                    wav.replace(self.part_path(name))
         update("Building waveforms", 1)
-        self.collect(model)
+        self.collect()
 
-    def make_tab(self, part, channel, tuning, capo, update, threshold, model, detector="chords"):
-        key = (model, part, channel, detector)
+    def make_tab(self, part, channel, tuning, capo, update, threshold, detector="chords"):
+        key = (part, channel, detector)
         if key not in self.events:
             self.events[key] = detect(
-                self.part_path(part, model), channel, lambda f: update("Detecting notes", f), detector)
+                self.part_path(part), channel, lambda f: update("Detecting notes", f), detector)
         update("Finding fingerings", 1)
         notes = [n for n in self.events[key] if n["confidence"] >= threshold]
         tab = assign(notes, tuning, capo, timed=True)
@@ -81,27 +78,27 @@ class Track:
         tab["below"] = len(low)
         tab["lowest"] = min(low, default=None)
         tab["filtered"] = len(self.events[key]) - len(notes)
-        tab["settings"] = [tuning, capo, channel, part, threshold, model, detector]
+        tab["settings"] = [tuning, capo, channel, part, threshold, "mega", detector]
         return tab
 
-    def run(self, mode, channel, tuning, capo, part="guitar", threshold=0, model="mega", detector="chords"):
+    def run(self, mode, channel, tuning, capo, part="guitar", threshold=0, detector="chords"):
         def update(stage, value):
             self.status = {"stage": stage, "progress": round(100 * value)}
 
         try:
             if mode in ("split", "demo"):
-                self.split(model, update)
+                self.split(update)
             tab = None
             if mode in ("tab", "demo"):
-                tab = self.make_tab(part, channel, tuning, capo, update, threshold, model, detector)
-            self.status = dict(ready=True, versions=self.versions, tab=tab, warning=self.warning)
+                tab = self.make_tab(part, channel, tuning, capo, update, threshold, detector)
+            self.ready(tab)
         except torch.cuda.OutOfMemoryError:
-            self.status = {"error": "GPU memory is full. Close other GPU apps or try another separator."}
+            self.status = {"error": "GPU memory is full. Close other GPU apps and try again."}
         except ValueError as exc:
             self.status = {"error": str(exc)}
         except Exception:
             logger.exception("Audio processing failed")
-            self.status = {"error": "Processing failed. Check the model download or try another separator."}
+            self.status = {"error": "Processing failed. Check the MVSep Mega download and try again."}
 
 
 def describe_mix(path):
@@ -115,10 +112,9 @@ def prepare_tracks(cache, worker):
     if (saved / "mix.wav").exists():
         current = Track("current", saved)
         current.info["mix"] = describe_mix(current.mix)
-        for model in MODELS:
-            current.collect(model)
+        current.collect()
         tracks[current.key] = current
-        current.status = dict(ready=True, versions=current.versions)
+        current.ready()
     folder = cache / "demo"
     folder.mkdir(exist_ok=True)
     demo = Track("demo", folder)
@@ -126,9 +122,8 @@ def prepare_tracks(cache, worker):
     if not demo.mix.exists():
         synthesize(demo.mix)
     demo.info["mix"] = describe_mix(demo.mix)
-    for model in MODELS:
-        demo.collect(model)
+    demo.collect()
     # Mega identifies the synthesized riff in Night Drive as keys.
-    ready = "keys" in demo.versions.get("mega", {})
+    ready = "keys" in demo.stems
     worker.submit(demo.run, "tab" if ready else "demo", "both", standard, 0, part="keys")
     return tracks

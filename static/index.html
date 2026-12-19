@@ -29,7 +29,9 @@
         <div class="songinfo"><div class="title"><h2 id="title">Night Drive</h2><span id="demo">Demo</span></div>
         <div id="meta">WAV &nbsp; · &nbsp; Stereo &nbsp; · &nbsp; 44.1 kHz</div>
         <div id="keyEstimate"></div></div>
-        <div id="sources"><button id="mix" aria-pressed="true">Full mix</button><button id="guitar" aria-pressed="false"><span data-icon="guitar"></span><span id="soloLabel">Solo</span></button></div>
+        <button id="split" class="primary" hidden><span data-icon="layers"></span>Separate tracks</button>
+        <div id="ready" role="status">Loading tracks…</div>
+        <div id="sources" hidden><button id="mix" aria-pressed="true">Full mix</button><button id="guitar" aria-pressed="false"><span data-icon="guitar"></span><span id="soloLabel">Solo</span></button></div>
 
       </div>
       <div class="wavebox"><canvas id="wave" aria-hidden="true"></canvas>
@@ -61,21 +63,12 @@
       </div>
       <audio id="audio" preload="auto"></audio>
     </section>
-    <section class="separation">
-      <h2><span data-icon="layers"></span>Stem separation</h2>
-      <div id="models" role="group" aria-label="Separation model">
-        <button data-model="mega"><b>MVSep Mega</b><small>53 categories</small></button>
-        <button data-model="sw"><b>BS-RoFormer</b><small>6 main stems</small></button>
-      </div>
-      <button id="split" class="primary"><span data-icon="layers"></span>Separate tracks</button>
-      <div id="ready">Choose a model to separate this song.</div>
-    </section>
   </div>
   <section id="parts" hidden aria-label="Separated tracks">
     <div class="partRow"><h2>Stems</h2><span id="summary"></span>
       <a id="stem" hidden download="guitar.wav"><span data-icon="download"></span><span>Download WAV</span></a>
     </div>
-    <div id="partHint"></div>
+    <div id="partHint">Select a stem to solo it. Some categories overlap and quiet estimates can contain other instruments.</div>
     <div id="partButtons"></div>
   </section>
   <section class="settings">
@@ -159,9 +152,9 @@
   <h2>Using Fretline</h2>
   <p>Load or drop a song, or choose <b>YouTube</b> and paste a video link. Then choose <b>Separate tracks</b>. MP3, WAV, FLAC and M4A are supported up to 10 minutes and 300 MB. YouTube imports use the internet. Audio processing stays on this computer.</p>
   <p><b>Copyright and responsible use</b> · You’re responsible for the music you import and what you share. Check your rights to the recording and the composition before exporting or sharing stems or tabs. Fretline’s MIT license covers its original software. Models have separate terms.</p>
-  <p>MVSep Mega looks for 53 categories, including instrument families and their individual members. BS-RoFormer separates six main groups. Faint outputs can be leakage. A label doesn’t confirm that an instrument is present.</p>
-  <p>Choose a stem to solo it. Pick another ready model to compare at the same position. Full mix changes playback only. The WAV link downloads both channels of the selected stem. The numbers show average level in dBFS. Each small waveform is scaled to show its shape.</p>
-  <p>Left, Center and Right isolate stereo positions in Mega’s electric guitar stem or BS-RoFormer’s combined guitar stem. BS-RoFormer also estimates Lead and Rhythm from the combined guitar. These outputs overlap.</p>
+  <p>MVSep Mega looks for 53 categories, including instrument families and their individual members. Faint outputs can be leakage. A label doesn’t confirm that an instrument is present.</p>
+  <p>Choose a stem to solo it. Full mix changes playback only. The WAV link downloads both channels of the selected stem. The numbers show average level in dBFS. Each small waveform is scaled to show its shape.</p>
+  <p>Left, Center and Right isolate stereo positions in Mega’s electric guitar stem. These estimates can overlap.</p>
   <p>If notes from another part still appear, try the Balanced or Strong only filter. This removes less confident detections and can also drop quiet notes.</p>
   <p><b>Single line</b> follows one dominant pitch at a time. Try Left and Right separately for riffs. Use <b>Chords</b> for strumming or multiple notes at once.</p>
   <p>Turn on <b>Show notes</b> to see sounding pitches and octaves below the tab. Click a note to seek and see where you can play it in this tuning. String 1 is the top line. Dashed notes passed the filter but have no assigned fret. They appear in the note list in <b>Export TXT</b> and are silent in Tab playback.</p>

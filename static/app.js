@@ -30,12 +30,12 @@ const clock = t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 let track, source='mix', tab, busy=false, tuning=[...presets['E Standard']], capo=0;
 let context, splitter, gains, cursor, rowSize, activeRow, renderedRows=[], hit=[];
 const channel = ()=>$('channel').value;
-const names={guitar:'All guitars',lead:'Lead guitar',rhythm:'Rhythm guitar',left:'Left',center:'Center',right:'Right',
-  'lead-vocal':'Lead vocals','back-vocal':'Backing vocals',hh:'Hi-hat',other:'Other'};
-const models={mega:'MVSep Mega',sw:'BS-RoFormer'};
+const names={guitar:'All guitars',left:'Left',center:'Center',right:'Right',
+  'lead-vocal':'Lead vocals','back-vocal':'Backing vocals',hh:'Hi-hat'};
+const model='mega', modelName='MVSep Mega';
 const unpitched=['drums','kick','snare','toms','hh','percussion','tambourine','congas','triangle'];
-const extras=['lead','rhythm','left','center','right'];
-let model='mega',part='guitar',hasSaved=false;
+const positions=['left','center','right'];
+let part='guitar',hasSaved=false;
 const threshold=()=>Number($('filter').value);
 const detector=()=>$('detector').value;
 const tabKey=()=>JSON.stringify([tuning,capo,channel(),part,threshold(),model,detector()]);
@@ -152,11 +152,10 @@ function updateParts(){
   list.replaceChildren();
   if(!stems())return;
   const keys=Object.keys(stems());
-  const primary=['guitar','vocals','bass','drums','piano','other'];
-  const overview=model==='mega'?['electric-guitar','acoustic-guitar','lead-vocal','back-vocal','bass','drums',
-    'kick','snare','toms','hh','keys','piano','strings','bowed_strings','guitar','vocals']:primary;
+  const overview=['electric-guitar','acoustic-guitar','lead-vocal','back-vocal','bass','drums',
+    'kick','snare','toms','hh','keys','piano','strings','bowed_strings','guitar','vocals'];
   const featured=overview.filter(k=>stems()[k]);
-  const rest=keys.filter(k=>!overview.includes(k)&&!extras.includes(k)).sort((a,b)=>stems()[b].level-stems()[a].level);
+  const rest=keys.filter(k=>!overview.includes(k)&&!positions.includes(k)).sort((a,b)=>stems()[b].level-stems()[a].level);
   const items=add(list,'div','stemGrid');
   for(const k of [...featured,...rest.filter(k=>stems()[k].level>=-35)]) stemButton(items,k);
   const quiet=rest.filter(k=>stems()[k].level< -35);
@@ -167,50 +166,33 @@ function updateParts(){
     for(const k of quiet)stemButton(more,k);
     details.open=quiet.includes(part);
   }
-  const derived=extras.filter(k=>stems()[k]);
+  const derived=positions.filter(k=>stems()[k]);
   if(derived.length){
-    add(list,'h3','',model==='mega'?'Electric guitar by position':'Additional guitar estimates');
+    add(list,'h3','','Electric guitar by position');
     add(list,'div','riffHint','For an individual riff, choose Left or Right and listen for the clearest part. Single line follows one pitch at a time.');
     const subgroup=add(list,'div','stemGrid');
     for(const key of derived)stemButton(subgroup,key);
   }
-  $('summary').textContent=models[model]+' · '+(keys.length-derived.length)+' outputs';
-  $('partHint').textContent=model==='mega'?
-    'Some categories overlap. Quiet estimates can contain other instruments. Select a stem to solo it.':
-    'Select a stem to solo it. Switch models to compare the same passage.';
-  partDisplay();
+  $('summary').textContent=modelName+' · '+(keys.length-derived.length)+' outputs';
 }
 function partDisplay(){
   for(const btn of $('partButtons').querySelectorAll('button'))btn.setAttribute('aria-pressed',btn.dataset.part===part);
   $('soloLabel').textContent=names[part];
   $('stem').href=stemUrl(part);
-  $('stem').download=$('title').textContent+' - '+models[model]+' - '+names[part]+'.wav';
+  $('stem').download=$('title').textContent+' - '+modelName+' - '+names[part]+'.wav';
   $('stem').title='Download '+names[part]+' as WAV';
   $('stem').lastElementChild.textContent=names[part]+' WAV';
-}
-function chooseModel(next,solo=true){
-  model=next;
-  $('channel').value='both';
-  if(!stems()){
-    switchTo('mix');
-    clearTab('Separate the song to audition the stems.');
-    return;
-  }
-  if(!stems()[part])part=stems().guitar?'guitar':Object.keys(stems())[0];
-  updateParts();
-  selectPart(part,solo);
 }
 function selectPart(key,solo=true){
   if(!stems()?.[key])return;
   part=key;
-  $('detector').value=['lead','left','right'].includes(key)?'melody':'chords';
+  $('detector').value=['left','right'].includes(key)?'melody':'chords';
   $('channel').value='both';
   partDisplay();
   clearTab(unpitched.includes(part)?'Select a pitched instrument to generate a tab.':'Generate a tab for '+names[key]+'.');
   switchTo(solo?'guitar':'mix');
   if(tabs.has(tabKey()))showTab(tabs.get(tabKey()));
 }
-for(const btn of $('models').children)btn.onclick=()=>chooseModel(btn.dataset.model);
 function notice(text='') {
   $('notice').textContent=text;
   $('notice').hidden=!text;
@@ -218,19 +200,13 @@ function notice(text='') {
 function controls() {
   const isolated=!!stems();
   $('sources').hidden=!isolated;
-  $('split').hidden=isolated;
-  $('ready').hidden=!isolated&&!busy;
-  if(!busy)$('ready').textContent=isolated?'Ready · Select a stem below':'';
+  $('split').hidden=!track || isolated || busy;
+  $('ready').hidden=isolated || !busy;
   $('stem').hidden=!isolated;
   $('parts').hidden=!isolated;
   $('saved').hidden=!hasSaved || track?.id==='current';
   $('saved').disabled=busy;
-  $('channelRow').hidden=!isolated || ['left','center','right'].includes(part);
-  for(const btn of $('models').children){
-    btn.disabled=busy || !track;
-    btn.setAttribute('aria-pressed',btn.dataset.model===model);
-    btn.classList.toggle('available',!!track?.versions?.[btn.dataset.model]);
-  }
+  $('channelRow').hidden=!isolated || positions.includes(part);
   for(const btn of $('partButtons').querySelectorAll('button'))btn.disabled=busy;
   for(const id of ['play','restart','seek','mix','guitar']) $(id).disabled=!track;
   for(const id of ['load','youtube','split','reset','tuning','channel','filter','detector']) $(id).disabled=busy;
@@ -325,12 +301,18 @@ async function processTrack(mode,initial=false) {
     await new Promise(resolve=>setTimeout(resolve,350));
   }
   track.versions=result.versions;
-  if(result.warning)notice(result.warning);
   if(initial || mode==='split'){
-    if(initial)model=track.versions.sw&&!track.versions.mega?'sw':'mega';
-    part=stems()?.['electric-guitar']?'electric-guitar':'guitar';
-    if(initial && track.id==='demo' && result.tab)part=result.tab.settings[3];
-    chooseModel(model,track.id!=='demo');
+    const available=stems();
+    if(!available){
+      clearTab('Separate tracks to start a tab.');
+      return;
+    }
+    const preferred=['electric-guitar','guitar','acoustic-guitar','keys'];
+    const keys=Object.keys(available);
+    part=result.tab?.settings[3] ?? preferred.find(key=>available[key]) ??
+      keys.find(key=>!unpitched.includes(key)) ?? keys[0];
+    updateParts();
+    selectPart(part,track.id!=='demo');
     if(initial && result.tab && JSON.stringify(result.tab.settings)===tabKey())showTab(result.tab);
   } else {
     showTab(result.tab);
@@ -403,7 +385,7 @@ async function openSong(file,link,resume=false) {
     $('filter').value=next.id==='demo'?'0':'0.5';
     $('detector').value='chords';
     hasSaved ||= restored;
-    part='guitar'; model='mega';
+    part='guitar';
     notice();
     $('channel').value='both';
     const isDemo=next.id==='demo';
@@ -678,7 +660,7 @@ function renderTab(){
   activeRow=-1; sync();
 }
 $('export').onclick=()=>{
-  const title=$('title').textContent+' - '+models[model]+' - '+names[part]+(channel()==='both'?'':' - '+$('channel').selectedOptions[0].text);
+  const title=$('title').textContent+' - '+modelName+' - '+names[part]+(channel()==='both'?'':' - '+$('channel').selectedOptions[0].text);
   const text=tabText({
     title, tuning, capo, groups:tab.groups, key:referenceKey(),
     notes:showNotes.checked?attacks:null,

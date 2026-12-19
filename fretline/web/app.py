@@ -12,7 +12,6 @@ import torch
 from fretline.audio import youtube
 from fretline.audio.io import MAX_SECONDS, decode
 from fretline.paths import ROOT, SESSION_DIR
-from fretline.separation.pipeline import MODELS
 from fretline.tracks import Track, describe_mix, prepare_tracks, standard
 
 app = Flask(__name__, static_folder=ROOT / "static")
@@ -115,12 +114,12 @@ def mix_audio(key):
     return send_file(get_track(key).mix, mimetype="audio/wav", conditional=True)
 
 
-@app.get("/audio/<key>/<model>/<kind>")
-def audio(key, model, kind):
+@app.get("/audio/<key>/mega/<kind>")
+def audio(key, kind):
     track = get_track(key)
-    if kind not in track.versions.get(model, {}):
+    if kind not in track.stems:
         abort(404)
-    return send_file(track.part_path(kind, model), mimetype="audio/wav", conditional=True)
+    return send_file(track.part_path(kind), mimetype="audio/wav", conditional=True)
 
 
 @app.post("/run/<key>")
@@ -129,9 +128,8 @@ def run(key):
     data = request.get_json()
     if not isinstance(data, dict):
         abort(400)
-    model = data.get("model", "mega")
-    if not isinstance(model, str) or model not in MODELS:
-        abort(400, "Choose a supported separator.")
+    if data.get("model", "mega") != "mega":
+        abort(400, "Only MVSep Mega is supported.")
     mode = data.get("mode")
     channel = data.get("channel", "both")
     part = data.get("part", "guitar")
@@ -145,9 +143,9 @@ def run(key):
     capo = data.get("capo", 0)
     if mode not in ("split", "tab") or channel not in ("both", "0", "1"):
         abort(400)
-    if mode == "tab" and (part not in MODELS[model] or part not in track.versions.get(model, {})):
+    if mode == "tab" and (not isinstance(part, str) or part not in track.stems):
         abort(400, "Choose a separated track first.")
-    if mode == "split" and model in track.versions:
+    if mode == "split" and track.stems:
         abort(409, "These stems are already available. Reload to refresh the list.")
     if (not isinstance(tuning, list) or len(tuning) != 6 or
             any(type(p) is not int or not 28 <= p <= 75 for p in tuning)
@@ -156,7 +154,7 @@ def run(key):
     if not (track.status.get("ready") or track.status.get("error")):
         abort(409, "This track is already processing.")
     track.status = dict(stage="Queued", progress=0)
-    worker.submit(track.run, mode, channel, tuning, capo, part, threshold, model, detector)
+    worker.submit(track.run, mode, channel, tuning, capo, part, threshold, detector)
     return {}, 202
 
 

@@ -18,9 +18,9 @@ Fretline’s original code and documentation are available under the [MIT Licens
 
 1. A fresh installation opens **Night Drive**, a generated 16-second demo. MVSep Mega places the synthesized riff in **Keys**. Wait for its tab, click a fret to seek and use the speed menu to slow down playback.
 2. Choose **Load song** or drop an MP3, WAV, FLAC or M4A into the page. For an authorized YouTube download, choose **YouTube**, paste a single video URL and click **Import audio**. The limits are 300 MB and ten minutes.
-3. Choose a separator and click **Separate tracks**. Switch between models marked ✓ without rerunning them. Select an instrument to solo it. Each row displays its waveform scaled to its own peak and average level in dBFS. **Full mix** switches playback for comparison without changing the selected tab source. Use the WAV link to save both channels. Tabs are generated only on request for your song.
+3. Click **Separate tracks** to run MVSep Mega. Select an instrument to solo it. Each row displays its waveform scaled to its own peak and average level in dBFS. **Full mix** switches playback for comparison without changing the selected tab source. Use the WAV link to save both channels. Tabs are generated only on request for your song.
 4. Choose a tuning preset or select **Custom** to set the open strings from low to high. Set a capo if needed.
-5. Choose **Single line** for an isolated melody or **Chords** for simultaneous pitches. Left, Right and Lead start in Single line. Choose **Generate tab**. The tab reads high to low with fret numbers relative to the capo. Time markers are in seconds. A new tuning reuses the notes for the selected channel. Export TXT before changing songs or leaving the page. The export uses one column per attack group with timestamps by block.
+5. Choose **Single line** for an isolated melody or **Chords** for simultaneous pitches. Left and Right start in Single line. Choose **Generate tab**. The tab reads high to low with fret numbers relative to the capo. Time markers are in seconds. A new tuning reuses the notes for the selected channel. Export TXT before changing songs or leaving the page. The export uses one column per attack group with timestamps by block.
 6. If you still see stray notes, try **Balanced** (confidence ≥ 0.5) or **Strong only** (≥ 0.6). The filter can also hide quiet notes. Switch back to **All detections** for the original note candidates.
 
 ## Practice with the metronome
@@ -49,13 +49,10 @@ If notes fall below your lowest string, check the stem for octave errors and lea
 
 - YouTube import uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) with [Node.js](https://github.com/yt-dlp/yt-dlp/wiki/EJS) on PATH. Regular, shortened, YouTube Music and Shorts links work. Playlist and timestamp parameters are ignored. Live streams and sign-in requests are unsupported. If a video is unavailable, use a local file. The import contacts YouTube, downloads audio into temporary storage, then uses the same local pipeline as uploads.
 
-- FFmpeg via imageio-ffmpeg decodes to 44.1 kHz stereo WAV. New imports start with MVSep Mega. Switch to BS-RoFormer if an instrument is missing or another part leaks in.
+- FFmpeg via imageio-ffmpeg decodes to 44.1 kHz stereo WAV.
 - [MVSep Mega](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21) checks 53 categories. It runs the encoder once per window and decodes up to four masks at a time. Use **Electric guitar** and **Acoustic guitar** for distinct estimates, or **Left**, **Center** and **Right** for the position within electric guitar. Other outputs can include lead and backing vocals, kick, snare, keyboards and strings. Estimates below both a song-wide power threshold and a short-term power threshold are omitted. Some outputs are quiet leakage or redundant, such as the same note in guitar and electric guitar. Do not sum the 53 categories to reconstruct a mix. Individual peaks above 0.98 are attenuated independently to prevent clipping.
-- [BS-RoFormer SW](https://huggingface.co/Blakus/bs_roformer_sw_6stem) estimates six broad groups. The local implementation uses overlapping windows and a single gain for all six 24-bit WAVs to avoid clipping. This model also runs the lead and rhythm guitar analysis below.
-- Each engine runs on the original mix. Switching models keeps their results separate. A matching part is selected whenever available.
-- The [Dry Paint Dealer Undr lead/rhythm checkpoint](https://huggingface.co/listra92/MyModels/tree/main/misc) runs via [Mel-Band RoFormer](https://github.com/lucidrains/BS-RoFormer) on the guitar stem. The model estimates lead and the residual becomes rhythm. Three-second windows overlap by half and are crossfaded. The first run downloads about 321 MiB of additional weights, verified against a pinned checksum. If unavailable, the stereo position estimates and combined guitar are still usable.
-- A separate frequency analysis weights each sound by channel level and phase. Left, center and right are alternative estimates from all guitars, not extra players to add to lead and rhythm. Mono recordings and positions without meaningful energy may yield fewer choices.
-- Chords uses [Spotify Basic Pitch](https://github.com/spotify/basic-pitch) on CPU with overlapping ONNX windows. Single line combines the bundled torchcrepe full model with harmonic evidence every 10 ms. A sequence search balances changes of pitch against sustained notes and silence. The detector can jump between guitarists when both are loud. Events are cached separately for each detector, model, stem and channel.
+- A separate frequency analysis weights each sound by channel level and phase. Left, Center and Right estimate positions within the electric guitar stem. Each position may include multiple players. Mono recordings and positions without meaningful energy may yield fewer choices.
+- Chords uses [Spotify Basic Pitch](https://github.com/spotify/basic-pitch) on CPU with overlapping ONNX windows. Single line combines the bundled torchcrepe full model with harmonic evidence every 10 ms. A sequence search balances changes of pitch against sustained notes and silence. The detector can jump between guitarists when both are loud. Events are cached separately for each detector, stem and channel.
 - The key estimator aggregates spectral peaks into twelve pitch classes, normalizes each time slice and compares the full recording with major and minor profiles in each key. A close second is displayed for tentative estimates. Weak or ambiguous evidence may produce no estimate.
 - A beam search groups near-simultaneous attacks and selects positions up to physical fret 24. It penalizes large stretches, hand movement and interrupted sustained notes. It reports notes it cannot place. Equivalent fingerings may differ from the player's actual positions.
 - The score is a draft. Listen for missed attacks, extra notes, bends and overlapping parts. There is no guarantee of recovering individual studio takes. There is no technique labeling, beat quantization or in-app note editor yet. The text export can be edited externally.
@@ -77,14 +74,14 @@ uv sync --locked
 
 The Basic Pitch wheel supplies the ONNX model. The uv metadata override in `pyproject.toml` skips the wheel's Python dependencies, including TensorFlow. Fretline runs the model with ONNX Runtime.
 
-Mega temporarily needs about 3.4 GB of disk space per three minutes of audio. Choosing BS-RoFormer downloads its weights (about 699 MB) and the lead model on first use. Once models are cached, local files work offline. For YouTube imports, install Node.js on PATH (tested with Node 26). To update the downloader, run `uv lock --upgrade-package yt-dlp`, then repeat your sync command.
+Mega temporarily needs about 3.4 GB of disk space per three minutes of audio. Once Mega is cached, local files work offline. For YouTube imports, install Node.js on PATH (tested with Node 26). To update the downloader, run `uv lock --upgrade-package yt-dlp`, then repeat your sync command.
 
 ## Project layout
 
 | Location | Responsibility |
 | --- | --- |
 | [fretline/audio](fretline/audio) | Demo synthesis, YouTube import, decoding and waveform summaries |
-| [fretline/separation](fretline/separation) | Separator selection, instrument models, guitar roles and stereo positions |
+| [fretline/separation](fretline/separation) | MVSep Mega instrument separation and electric guitar stereo positions |
 | [fretline/transcription](fretline/transcription) | Channel selection, melody and chord detectors, key estimation and beat tracking |
 | [fretline/tablature](fretline/tablature) | Assigning detected notes to strings and frets |
 | [fretline/tracks.py](fretline/tracks.py) | Track lifecycle, analysis jobs, cached notes and session restoration |
@@ -102,7 +99,7 @@ Before every Codex commit, the [verification skill](.agents/skills/fretline-veri
 
 Install Chrome and add `--group smoke` to your sync command to install Playwright. Stage the intended files and run `uv run --no-sync python -m tests.verify` from the repository root.
 
-The verifier starts a private server on a free port. Chrome opens Night Drive with Mega, uploads it as a new song, separates tracks with BS-RoFormer, downloads a stereo guitar WAV, generates and exports a retuned tab, checks playback and returns to the demo. The first run needs the Mega, lead and BS-RoFormer weights. Use `--models PATH` to reuse an existing Fretline `.models` directory. Screenshots and the exported TXT stay in a new ignored `.session/verify-*` directory. Temporary audio and the checkout are removed on exit.
+The verifier starts a private server on a free port. Chrome opens Night Drive with Mega, uploads it as a new song, separates it with Mega, downloads a stereo Keys WAV, generates and exports a retuned tab, checks playback and returns to the demo. The first run needs the Mega weights. Use `--models PATH` to reuse an existing Fretline `.models` directory. Screenshots and the exported TXT stay in a new ignored `.session/verify-*` directory. Temporary audio and the checkout are removed on exit.
 
 Use `uv run --no-sync python -m tests.verify --working-tree` to try changes before staging. The separate `uv run --no-sync python -m tests.smoke` command targets a running studio on port 7861 and can change its session.
 

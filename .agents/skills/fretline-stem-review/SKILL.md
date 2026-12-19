@@ -1,6 +1,6 @@
 ---
 name: fretline-stem-review
-description: Compare Fretline separation models and stereo guitar estimates for leakage, missing phrases, clipping and alignment. Use for instrument isolation failures or changes to stem generation.
+description: Compare Fretline instrument stems and stereo guitar estimates for leakage, missing phrases, clipping and alignment. Use for instrument isolation failures or changes to stem generation.
 ---
 
 # Fretline stem review
@@ -9,11 +9,10 @@ Use the same decoded mix and time interval for every candidate. Identify the tar
 
 ## Choose comparable outputs
 
-Read `fretline/separation/pipeline.py` for the active model and part names. Match the user's selected track before drawing conclusions.
+Read `fretline/separation/pipeline.py` for the supported part names. Match the user's selected track before drawing conclusions.
 
-- `sw.py` estimates six broad instrument groups. `lead.py` estimates lead from the guitar output and uses a residual for rhythm.
-- `mega.py` estimates more specific instruments. Inspect electric and acoustic separately. Some categories overlap, so summing every output will double-count sources. Check the activity filter when a part disappears.
-- `spatial.py` estimates stereo positions. Compare Left, Center and Right to the parent guitar estimate. These positions may contain more than one player. A stereo channel selection is a different operation. Check mono compatibility and signal energy before expecting spatial isolation.
+- `mega.py` checks 53 instrument categories. Inspect electric and acoustic separately. Some categories overlap, so summing every output will double-count sources. Check the activity filter when a part disappears.
+- `spatial.py` estimates stereo positions. Compare Left, Center and Right to the electric guitar estimate. These positions may contain more than one player. A stereo channel selection is a different operation. Check mono compatibility and signal energy before expecting spatial isolation.
 
 ## Compare by ear and by measurement
 
