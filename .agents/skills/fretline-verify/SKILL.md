@@ -26,7 +26,7 @@ The default command runs the staged scripts and assets on a private loopback por
 Identify the assertion in [tests/smoke.py](../../../tests/smoke.py) that would fail if the change broke. If the scenario is missing, extend the browser journey or drive the changed path separately on an isolated instance of the staged app. Use real inputs, models and downloads. Test a relevant boundary or recovery path. Unit tests and a passing baseline alone cannot establish an uncovered result.
 
 - For UI changes, inspect the new desktop and mobile screenshots in the printed evidence directory. Interact with the affected control and check the resulting state.
-- For audio and tab changes, check the affected model, passage and settings. Use [stem review](../fretline-stem-review/SKILL.md) or [tab QA](../fretline-tab-qa/SKILL.md) as appropriate. The demo's quiet guitar estimate and an advancing playback clock cannot establish sound quality.
+- For audio and tab changes, check the affected model, passage and settings. Use [stem review](../fretline-stem-review/SKILL.md) or [tab QA](../fretline-tab-qa/SKILL.md) as appropriate. The demo uses the Keys stem. Check electric guitar with a recording that contains it.
 - For YouTube imports, the default run only tests rejection. Set `FRETLINE_TEST_YOUTUBE` to a permitted single video for a real import when relevant. For launcher changes, exercise the launcher itself in an isolated copy.
 - For docs and tooling, run the baseline and exercise the changed instructions or command. For verification changes, demonstrate a meaningful failure as well as success.
 

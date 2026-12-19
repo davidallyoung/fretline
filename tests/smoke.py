@@ -26,10 +26,15 @@ window.AudioContext = class extends AudioContext {
     createMediaElementSource(audio) {
         return super.createMediaElementSource(audio).connect(this.music).connect(this.song);
     }
-    listen() {
-        this.song.gain.value = 0;
+    resetClicks() {
+        // The analyser retains a window of samples from the preceding passage.
+        this.since = this.currentTime;
         this.clicks = [];
         this.passages = [];
+    }
+    listen() {
+        this.song.gain.value = 0;
+        this.resetClicks();
         const samples = new Float32Array(this.output.fftSize);
         const rendered = new Float32Array(this.music.fftSize);
         this.timer = setInterval(() => {
@@ -39,6 +44,7 @@ window.AudioContext = class extends AudioContext {
                 const peak = Math.abs(samples[i]);
                 if (peak < .01) continue;
                 const time = start + i / this.sampleRate;
+                if (time < this.since) continue;
                 const last = this.clicks.at(-1);
                 if (!last || time > last.time + .1) this.clicks.push({time, peak});
                 else last.peak = Math.max(last.peak, peak);
@@ -84,9 +90,9 @@ def check_click_volume(page, output, regular_peak, accent_peak):
     slider.press("End")
     expect(page.locator("#clickPercent")).to_have_text("200%")
     page.locator(".rhythmRow").screenshot(path=output / "click-volume.png")
-    page.evaluate("probe.clicks = []")
+    page.evaluate("probe.resetClicks()")
     page.click("#play")
-    page.wait_for_function("probe.clicks.length >= 1")
+    page.wait_for_function("probe.clicks.length && probe.currentTime > probe.clicks[0].time + .045")
     slider.press("Home")
     expect(page.locator("#clickPercent")).to_have_text("0%")
     # Leave a full beat silent, then turn the click back up during playback.
@@ -109,7 +115,7 @@ def check_track_volume(page, output, regular_peak):
     track.press("Home")
     page.click("#restart")
     # Restore the full signal path. At zero track volume only clicks should reach the output.
-    page.evaluate("probe.song.gain.value = 1; probe.clicks = []")
+    page.evaluate("probe.song.gain.value = 1; probe.resetClicks()")
     page.click("#play")
     page.wait_for_function("document.querySelector('audio').currentTime > .55")
     page.click("#mute")
@@ -180,7 +186,7 @@ def check_metronome(page, output, mix):
     page.click("#rhythmForm button[type=submit]")
     expect(page.locator("#rhythm")).to_contain_text("150 BPM · 3/4")
     page.click("#restart")
-    page.evaluate("probe.clicks = []")
+    page.evaluate("probe.resetClicks()")
     toggle.click()
     page.click("#play")
     page.wait_for_function("document.querySelector('audio').currentTime > 1.33")
@@ -246,7 +252,7 @@ def check_playback(page):
     page.wait_for_function("document.querySelector('audio').readyState>=2")
     assert abs(audio.evaluate("el=>el.currentTime") - onset) < .01
     page.click("#tabPlay")
-    for source, suffix in (("listenStem", "/sw/guitar"), ("listenMix", "/mix")):
+    for source, suffix in (("listenStem", "/mega/keys"), ("listenMix", "/mix")):
         page.wait_for_function("t=>document.querySelector('audio').currentTime>t+.25", arg=onset)
         onset = audio.evaluate("el=>el.currentTime")
         page.click("#" + source)
@@ -264,19 +270,17 @@ def check_wav(page, mix):
     stem, rate = sf.read(download.value.path(), dtype="float32")
     original, original_rate = sf.read(mix, dtype="float32")
     assert rate == original_rate == 44100 and stem.shape == original.shape == (16 * rate, 2)
-    # This synthetic riff is very quiet in SW's guitar estimate. Check both
-    # channels against the actual level reported for the selected instrument.
     peak = np.max(np.abs(stem), axis=0)
     assert np.all((peak > 0) & (peak < 1)), f"Silent or clipped channel, peaks {peak}"
     level = 10 * np.log10(np.mean(stem ** 2))
-    displayed = int(page.inner_text('[data-part="guitar"] small').split()[0])
+    displayed = int(page.inner_text('[data-part="keys"] small').split()[0])
     assert abs(level - displayed) < 1, (level, displayed)
-    assert not np.allclose(stem, original, atol=.0001), "Guitar WAV returned the full mix"
-    print("Downloaded stereo guitar WAV", stem.shape, rate, "Hz", displayed, "dBFS")
+    assert not np.allclose(stem, original, atol=.0001), "Keys WAV returned the full mix"
+    print("Downloaded stereo Keys WAV", stem.shape, rate, "Hz", displayed, "dBFS")
 
 
 def check_export(page, text):
-    assert "mix - BS-RoFormer - All guitars - Left" in text.splitlines()[0]
+    assert "mix - MVSep Mega - Keys - Left" in text.splitlines()[0]
     assert "D2 G#2 B2 F#3 B3 Eb4" in text and "Capo 1" in text
     rows = [line.split("|") for line in text.splitlines() if "|" in line]
     labels = ["Eb", "B", "F#", "B", "G#", "D"]
@@ -314,12 +318,9 @@ def exercise(pw, url, mix, output):
         page.goto(url)
         expect(page.locator("#parts")).to_be_visible(timeout=180000)
         if page.inner_text("#title") == "Saved song":
-            expect(page.locator('[data-model="mega"]')).to_have_attribute("aria-pressed","true")
-            page.click('[data-model="sw"]')
-            page.click('[data-part="guitar"]')
+            page.click("#mix")
             page.click("#play")
             page.wait_for_function("document.querySelector('audio').currentTime>.3")
-            page.click('[data-model="mega"]')
             page.click('[data-part="electric-guitar"]')
             page.wait_for_function("document.querySelector('audio').currentTime>.6")
             assert page.locator("audio").get_attribute("src").endswith("/mega/electric-guitar")
@@ -361,8 +362,8 @@ def exercise(pw, url, mix, output):
             page.click("#tabPlay")
             page.select_option("#tuning", label="E Standard")
             page.click('[data-part="back-vocal"]')
-            page.click('[data-model="demucs"]')
-            page.click('[data-part="lead"]')
+            page.click('[data-part="electric-guitar"]')
+            expect(page.locator("#detector")).to_have_value("chords")
             page.click("#generate")
             expect(page.locator("#export")).to_be_enabled(timeout=60000)
             page.select_option("#filter",value="0")
@@ -371,10 +372,19 @@ def exercise(pw, url, mix, output):
         expect(page.locator("#export")).to_be_enabled()
         expect(page.locator("#title")).to_have_text("Night Drive")
         expect(page.locator("#notice")).to_be_hidden()
+        expect(page.locator("[data-model]")).to_have_count(0)
+        expect(page.locator("#summary")).to_contain_text("MVSep Mega")
+        expect(page.locator("#stem")).to_have_attribute("href", "/audio/demo/mega/keys")
         check_opening(page)
         page.screenshot(path=output / "studio.png",full_page=True)
+        page.click("#guide")
+        expect(page.locator("#help")).to_contain_text("Copyright and responsible use")
+        page.locator("#help").screenshot(path=output / "guide.png")
+        page.keyboard.press("Escape")
         check_metronome(page, output, mix)
         page.click("#youtube")
+        expect(page.locator("#linkDialog")).to_contain_text("authorize the download")
+        page.locator("#linkDialog").screenshot(path=output / "import.png")
         page.fill("#link", "https://www.youtube.com/playlist?list=example")
         with page.expect_response(url + "/load") as rejected:
             page.click("#linkForm button[type=submit]")
@@ -407,15 +417,18 @@ def exercise(pw, url, mix, output):
         expect(page.locator("#rhythm")).to_contain_text("120 BPM · 4/4")
         expect(page.locator("#export")).to_be_disabled()
         expect(page.locator(".fret")).to_have_count(0)
+        expect(page.locator("#split")).to_be_visible()
+        page.locator(".player").screenshot(path=output / "before-split.png")
         page.click("#split")
         expect(page.locator("#generate")).to_be_enabled(timeout=180000)
         expect(page.locator("#notice")).to_be_hidden()
-        page.click('[data-part="rhythm"]')
+        expect(page.locator("#stem")).to_have_attribute("href", re.compile("/mega/keys$"))
+        page.click('[data-part="bass"]')
         expect(page.locator("#stem")).to_have_attribute("href",page.locator("audio").get_attribute("src"))
-        assert page.locator("audio").get_attribute("src").endswith("/rhythm")
+        assert page.locator("audio").get_attribute("src").endswith("/mega/bass")
         page.click('[data-part="drums"]')
         expect(page.locator("#generate")).to_be_disabled()
-        page.click('[data-part="guitar"]')
+        page.click('[data-part="keys"]')
         check_wav(page, mix)
         print("Tuning choices", ascii(page.locator("#tuning option").all_text_contents()))
         page.select_option("#tuning", label="Custom")

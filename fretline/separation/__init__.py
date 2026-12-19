@@ -1,1 +1,1 @@
-"""Separate instruments and estimate guitar roles and stereo positions."""
+"""Separate instruments and estimate electric guitar stereo positions."""
