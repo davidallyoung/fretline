@@ -11,7 +11,7 @@ from fretline.audio.demo import synthesize
 from fretline.audio.io import describe
 from fretline.separation.pipeline import MODELS, PARTS, separate
 from fretline.tablature.fingering import FRETS, assign
-from fretline.transcription import tonality
+from fretline.transcription import rhythm, tonality
 from fretline.transcription.detection import detect
 
 logger = logging.getLogger(__name__)
@@ -106,7 +106,7 @@ class Track:
 
 
 def describe_mix(path):
-    return dict(describe(path), tonality=tonality.analyze(path))
+    return dict(describe(path), tonality=tonality.analyze(path), rhythm=rhythm.analyze(path))
 
 
 def prepare_tracks(cache, worker):

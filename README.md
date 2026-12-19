@@ -11,6 +11,14 @@ A local Windows studio for separating instruments, comparing their audio and gen
 5. Choose **Single line** for an isolated melody or **Chords** for simultaneous pitches. Left, Right and Lead start in Single line. Choose **Generate tab**. The tab reads high to low with fret numbers relative to the capo. Time markers are in seconds. A new tuning reuses the notes for the selected channel. Export TXT before changing songs or leaving the page. The export uses one column per attack group with timestamps by block.
 6. If you still see stray notes, try **Balanced** (confidence ≥ 0.5) or **Strong only** (≥ 0.6). The filter can also hide quiet notes. Switch back to **All detections** for the original note candidates.
 
+## Practice with the metronome
+
+The player shows estimated BPM at original speed and the time signature before separation. Turn on **Metronome** and press Play to hear clicks on the detected beats. A higher click marks the start of each bar. The click follows playback speed, seeking, volume and mute across Mix, Stem and Tab. It stays out of the downloaded audio.
+
+Click the BPM and time signature to make corrections. Changing just the meter keeps the detected beat times. Changing the BPM or choosing **Set beat one** creates an evenly spaced click. To align it, pause and seek to a downbeat before opening the settings. **Use estimate** restores the detected timing. These settings reset when you open a song.
+
+The analyzer looks for a pulse between 60 and 200 BPM and repeating accents in 3/4, 4/4, 5/4 or 7/4. It estimates one prevailing meter. Syncopation, tempo changes and compound rhythms can lead to half or double tempo or misplaced accents. An unclear meter gives unaccented clicks. If the pulse is unclear too, choose **Set BPM & meter** to enter it manually.
+
 ## Check the transcription
 
 Turn on **Show notes** above the tab to see each detected pitch and octave below the strings. Select a note or fret to seek to its attack and see all positions for that pitch in your tuning. For example, E4 in standard tuning with no capo can be played on the open first string or at fret 5 on the second string. The positions are for one note at a time. Check that the rest of the chord still fits.
@@ -61,7 +69,7 @@ First use downloads the selected model weights (about 699 MB for BS-RoFormer SW 
 | --- | --- |
 | [fretline/audio](fretline/audio) | Demo synthesis, YouTube import, decoding and waveform summaries |
 | [fretline/separation](fretline/separation) | Separator selection, instrument models, guitar roles and stereo positions |
-| [fretline/transcription](fretline/transcription) | Channel selection, melody and chord detectors, and key estimation |
+| [fretline/transcription](fretline/transcription) | Channel selection, melody and chord detectors, key estimation and beat tracking |
 | [fretline/tablature](fretline/tablature) | Assigning detected notes to strings and frets |
 | [fretline/tracks.py](fretline/tracks.py) | Track lifecycle, analysis jobs, cached notes and session restoration |
 | [fretline/web](fretline/web) | Local Flask server, HTTP routes and background job scheduling |

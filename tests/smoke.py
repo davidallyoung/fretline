@@ -7,6 +7,151 @@ from playwright.sync_api import sync_playwright, expect
 from fretline.paths import SESSION_DIR
 
 
+# Tap the rendered music before muting it, so we can compare the two signals
+# on the same clock even when the browser is stretching the song.
+AUDIO_PROBE = """
+window.AudioContext = class extends AudioContext {
+    constructor() {
+        super();
+        this.output = this.createAnalyser();
+        this.output.fftSize = 8192;
+        this.output.connect(super.destination);
+        this.song = this.createGain();
+        this.music = this.createAnalyser();
+        this.music.fftSize = 16384;
+        window.probe = this;
+        if (window.checkClicks) this.listen();
+    }
+    get destination() { return this.output; }
+    createMediaElementSource(audio) {
+        return super.createMediaElementSource(audio).connect(this.music).connect(this.song);
+    }
+    listen() {
+        this.song.gain.value = 0;
+        this.clicks = [];
+        this.passages = [];
+        const samples = new Float32Array(this.output.fftSize);
+        const rendered = new Float32Array(this.music.fftSize);
+        this.timer = setInterval(() => {
+            this.output.getFloatTimeDomainData(samples);
+            const start = this.currentTime - samples.length / this.sampleRate;
+            for (let i = 0; i < samples.length; i++) {
+                const peak = Math.abs(samples[i]);
+                if (peak < .01) continue;
+                const time = start + i / this.sampleRate;
+                const last = this.clicks.at(-1);
+                if (!last || time > last.time + .1) this.clicks.push({time, peak});
+                else last.peak = Math.max(last.peak, peak);
+            }
+            const last = this.clicks.at(-1);
+            if (!last || this.passages.length >= this.clicks.length) return;
+            const age = this.currentTime - last.time;
+            if (age < .085) return;
+            this.music.getFloatTimeDomainData(rendered);
+            const offset = rendered.length - Math.round(age*this.sampleRate);
+            const radius = Math.round(.08*this.sampleRate);
+            this.passages.push(Array.from(rendered.slice(offset-radius, offset+radius)));
+        }, 40);
+    }
+};
+"""
+
+
+def check_alignment(page, mix):
+    import numpy as np
+    import soundfile as sf
+    from scipy.signal import correlate, resample_poly
+
+    rate, passages = page.evaluate("[probe.sampleRate, probe.passages]")
+    reference, sr = sf.read(mix)
+    reference = resample_poly(reference.mean(axis=1), rate, sr)
+    # The demo attacks every 500 ms. Match the waveform around the clicks,
+    # including those after pause and resume at half speed.
+    assert len(passages) == 7, len(passages)
+    for i, samples in enumerate(passages):
+        start = round(i * rate / 2)
+        attack = reference[start:start+round(.012*rate)]
+        signal = np.array(samples)
+        power = correlate(signal**2, np.ones(len(attack)), mode="valid")
+        match = correlate(signal, attack, mode="valid") / np.sqrt(np.maximum(power, 1e-10) * sum(attack**2))
+        delta = (match.argmax() - len(signal)//2) / rate
+        assert match.max() > .65 and abs(delta) < .025, (i, delta, match.max())
+
+
+def check_metronome(page, output, mix):
+    expect(page.locator("#rhythm")).to_contain_text("120 BPM")
+    expect(page.locator("#rhythm")).to_contain_text("4/4")
+    toggle = page.locator("#metronome")
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    page.evaluate("window.checkClicks = true; window.probe?.listen()")
+    page.click("#play")
+    page.wait_for_function("document.querySelector('audio').currentTime > 2.15")
+    page.click("#play")
+    page.wait_for_timeout(550)  # Paused across the next beat.
+    clicks = page.evaluate("probe.clicks")
+    assert len(clicks) == 5, clicks
+    for a, b in zip(clicks, clicks[1:]):
+        assert abs(b["time"] - a["time"] - .5) < .06, clicks
+    assert min(clicks[0]["peak"], clicks[4]["peak"]) > 1.1 * max(c["peak"] for c in clicks[1:4]), clicks
+    page.select_option("#rate", ".5")
+    page.click("#play")
+    page.wait_for_function("document.querySelector('audio').currentTime > 3.1")
+    toggle.click()
+    page.wait_for_function("document.querySelector('audio').currentTime > 3.6")
+    page.click("#play")
+    clicks = page.evaluate("probe.clicks")
+    assert len(clicks) == 7 and abs(clicks[-1]["time"] - clicks[-2]["time"] - 1) < .06, clicks
+    check_alignment(page, mix)
+    page.select_option("#rate", "1")
+    # Exactly three beats precede this anchor at 150 BPM, including time zero.
+    page.locator("audio").evaluate("el => el.currentTime = 1.2")
+    page.click("#rhythm")
+    page.fill("#bpm", "150")
+    page.select_option("#signature", "3/4")
+    page.check("#alignBeat")
+    page.locator("#rhythmDialog").screenshot(path=output / "metronome.png")
+    page.click("#rhythmForm button[type=submit]")
+    expect(page.locator("#rhythm")).to_contain_text("150 BPM · 3/4")
+    page.click("#restart")
+    page.evaluate("probe.clicks = []")
+    toggle.click()
+    page.click("#play")
+    page.wait_for_function("document.querySelector('audio').currentTime > 1.33")
+    page.click("#play")
+    clicks = page.evaluate("probe.clicks")
+    assert len(clicks) == 4 and abs(clicks[-1]["time"] - clicks[0]["time"] - 1.2) < .06, clicks
+    assert min(clicks[0]["peak"], clicks[3]["peak"]) > 1.1 * max(c["peak"] for c in clicks[1:3]), clicks
+    page.evaluate("clearInterval(probe.timer); probe.song.gain.value = 1")
+    toggle.click()
+    page.click("#rhythm")
+    page.click("#autoRhythm")
+    expect(page.locator("#rhythm")).to_contain_text("120 BPM · 4/4")
+    page.click("#restart")
+    print("Measured accented 120 BPM clicks, half speed, pause, toggle off and manual 150 BPM in 3/4")
+
+
+def check_unclear_rhythm(page):
+    import io
+    import wave
+
+    silence = io.BytesIO()
+    with wave.open(silence, "wb") as wav:
+        wav.setparams((1, 2, 44100, 0, "NONE", "NONE"))
+        wav.writeframes(bytes(44100 * 2 * 4))
+    page.set_input_files("#file", {"name": "silence.wav", "mimeType": "audio/wav", "buffer": silence.getvalue()})
+    expect(page.locator("#rhythm")).to_contain_text("Set BPM")
+    expect(page.locator("#metronome")).to_be_disabled()
+    page.click("#rhythm")
+    page.fill("#bpm", "90")
+    page.select_option("#signature", "6/8")
+    page.click("#rhythmForm button[type=submit]")
+    expect(page.locator("#rhythm")).to_contain_text("90 BPM · 6/8")
+    page.click("#metronome")
+    expect(page.locator("#metronome")).to_have_attribute("aria-pressed", "true")
+
+
 def check_opening(page):
     # Night Drive opens on E3, B3, E4, G4. Allow one missed detection.
     titles = page.locator(".fret").evaluate_all("notes=>notes.map(n=>n.title)")
@@ -95,6 +240,7 @@ def check_export(page, text):
 def exercise(pw, url, mix, output):
     browser = pw.chromium.launch(channel='chrome', headless=True)
     page = browser.new_page(viewport={"width": 1440, "height": 990})
+    page.add_init_script(AUDIO_PROBE)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
@@ -162,6 +308,7 @@ def exercise(pw, url, mix, output):
         expect(page.locator("#notice")).to_be_hidden()
         check_opening(page)
         page.screenshot(path=output / "studio.png",full_page=True)
+        check_metronome(page, output, mix)
         page.click("#youtube")
         page.fill("#link", "https://www.youtube.com/playlist?list=example")
         with page.expect_response(url + "/load") as rejected:
@@ -192,6 +339,7 @@ def exercise(pw, url, mix, output):
             page.click("#load")
         chooser.value.set_files(mix)
         expect(page.locator("#title")).to_have_text("mix")
+        expect(page.locator("#rhythm")).to_contain_text("120 BPM · 4/4")
         expect(page.locator("#export")).to_be_disabled()
         expect(page.locator(".fret")).to_have_count(0)
         page.click("#split")
@@ -244,13 +392,20 @@ def exercise(pw, url, mix, output):
         page.set_viewport_size({"width":390,"height":844})
         page.screenshot(path=output / "mobile.png",full_page=True)
         assert page.evaluate("document.body.scrollWidth<=innerWidth")
+        page.click("#rhythm")
+        page.locator("#rhythmDialog").screenshot(path=output / "metronome-mobile.png")
+        assert page.locator("#rhythmDialog").evaluate("el=>el.scrollWidth<=el.clientWidth")
+        page.click("#cancelRhythm")
         page.uncheck("#showNotes")
         assert not page.locator(".pitch").count()
         assert frets.count() == len(labels)
         page.select_option("#tuning", label="E Standard")
         page.click("#minus")
+        check_unclear_rhythm(page)
         page.click("#reset")
         expect(page.locator("#title")).to_have_text("Night Drive")
+        expect(page.locator("#metronome")).to_have_attribute("aria-pressed", "false")
+        expect(page.locator("#rhythm")).to_contain_text("120 BPM · 4/4")
         expect(page.locator("#export")).to_be_enabled()
         assert not errors, errors
     finally:

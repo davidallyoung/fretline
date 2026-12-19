@@ -1,4 +1,5 @@
 import {inScale, keyName, octaveName, pitchName, presets} from './music.js';
+import {createMetronome} from './metronome.js';
 import {synthesizeTab, tabText} from './tablature.js';
 import {drawStemWave, drawWave, waveBars} from './waveform.js';
 
@@ -15,6 +16,8 @@ const icons = {
   tab:'M3 5h18M3 12h18M3 19h18M6 3v18M18 3v18',
   play:'M6 3 20 12 6 21Z',pause:'M6 4h4v16H6zM14 4h4v16h-4z',
   restart:'M5 5v14M19 5 8 12l11 7Z',
+  metronome:'M3 21 9 3h5l6 18Z M6 15h11M11 18 21 5M16 7l4 3',
+  edit:'M4 16 17 3l4 4L8 20l-5 1Z M14 6l4 4',
   volume:'M3 9h4l5-5v16l-5-5H3ZM16 8q3 4 0 8M19 5q6 7 0 14',
   muted:'M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m0-6-6 6'
 };
@@ -66,6 +69,59 @@ keyGuide.onchange=()=>{
   if(tab)renderTab();
 };
 showNotes.onchange=()=>{if(tab)updateSheet()};
+
+const metronome=createMetronome(audio);
+let rhythm, beatPosition;
+function enableClick(on){
+  $('metronome').setAttribute('aria-pressed',on);
+  metronome.setEnabled(on);
+}
+function setRhythm(value){
+  rhythm=value;
+  const automatic=value===track.mix.rhythm;
+  const signature=value?.signature;
+  const pulses=signature?parseInt(signature)/(signature.endsWith('/8')?3:1):null;
+  $('rhythm').disabled=false;
+  $('rhythmLabel').textContent=value?(automatic?'Estimated':'Custom'):'';
+  $('rhythmValue').textContent=value?value.bpm+' BPM · '+(signature||(automatic?'Meter unclear':'No accent')):'Set BPM & meter';
+  $('metronome').disabled=!value;
+  if(!value)enableClick(false);
+  metronome.setGrid(value?.beats||[],pulses,value?.downbeat);
+}
+$('metronome').onclick=()=>enableClick($('metronome').getAttribute('aria-pressed')!=='true');
+$('rhythm').onclick=()=>{
+  const estimate=track.mix.rhythm;
+  $('rhythmEstimate').textContent=estimate?'Estimated at original speed · '+estimate.bpm+' BPM · '+
+    (estimate.signature||'Meter unclear'):'No clear beat detected. Enter a tempo to start.';
+  $('bpm').value=rhythm?.bpm??'';
+  $('signature').value=rhythm?.signature||'';
+  $('alignBeat').checked=false;
+  beatPosition=audio.currentTime;
+  $('beatPosition').textContent=beatPosition.toFixed(3)+' s';
+  $('autoRhythm').hidden=!estimate;
+  $('rhythmDialog').showModal();
+};
+$('autoRhythm').onclick=()=>{
+  setRhythm(track.mix.rhythm);
+  $('rhythmDialog').close();
+};
+$('cancelRhythm').onclick=()=>$('rhythmDialog').close();
+$('rhythmForm').onsubmit=e=>{
+  e.preventDefault();
+  const bpm=+$('bpm').value, signature=$('signature').value;
+  const align=$('alignBeat').checked;
+  if(align || bpm!==rhythm?.bpm){
+    const period=60/bpm;
+    const anchor=align?beatPosition:rhythm?.anchor??rhythm?.beats[rhythm.downbeat]??0;
+    const downbeat=Math.floor(anchor/period+1e-8);
+    const beats=[];
+    for(let i=-downbeat;anchor+i*period<track.mix.duration;i++)beats.push(Math.max(0,anchor+i*period));
+    setRhythm({bpm,signature,beats,downbeat,anchor});
+  }else if(signature!==(rhythm.signature||'')){
+    setRhythm({...rhythm,signature});
+  }
+  $('rhythmDialog').close();
+};
 
 function stemButton(parent,key){
   const label=names[key] ||= key.replace(/[-_]/g,' ').replace(/^./,s=>s.toUpperCase());
@@ -327,6 +383,8 @@ async function openSong(file,link,resume=false) {
     releasePreview();
     track=next;
     setKeyEstimate(next.mix.tonality);
+    enableClick(false);
+    setRhythm(next.mix.rhythm);
     tabs.clear();
     const restored=track.id==='current';
     $('filter').value=next.id==='demo'?'0':'0.5';
@@ -402,6 +460,7 @@ async function play() {
   try {
     if(!context) {
       context=new AudioContext();
+      metronome.connect(context);
       const input=context.createMediaElementSource(audio);
       splitter=context.createChannelSplitter(2);
       // Upmix the mono tab preview before applying the stereo channel controls.
@@ -466,7 +525,7 @@ function seek(t) {
   sync();
 }
 document.addEventListener('keydown',e=>{
-  if(e.code==='Space' && !e.repeat && !$('help').open && !e.target.closest('button,select,input')){
+  if(e.code==='Space' && !e.repeat && !document.querySelector('dialog[open]') && !e.target.closest('button,select,input')){
     e.preventDefault();$('play').click();
   }
 });
