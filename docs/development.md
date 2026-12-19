@@ -48,6 +48,7 @@ Only one server may use a checkout's `.session`. Stop any previous launcher firs
 
 | Location | Responsibility |
 | --- | --- |
+| [aspire](../aspire) | TypeScript AppHost, Aspire configuration and npm dependencies |
 | [fretline/audio](../fretline/audio) | Demo synthesis, YouTube import, decoding and waveform summaries |
 | [fretline/separation](../fretline/separation) | MVSep Mega instrument separation and electric guitar stereo positions |
 | [fretline/transcription](../fretline/transcription) | Channel selection, melody and chord detectors, key estimation and beat tracking |
@@ -63,7 +64,7 @@ Only one server may use a checkout's `.session`. Stop any previous launcher firs
 
 ## Checks
 
-After syncing, run `uv run --no-sync python -m unittest discover -v` from this folder. For a single domain, use e.g. `uv run --no-sync python -m unittest discover -s tests/separation -v`.
+After syncing, run `uv run --no-sync python -m unittest discover -v` from the repository root. For a single domain, use e.g. `uv run --no-sync python -m unittest discover -s tests/separation -v`.
 
 Before every Codex commit, the [verification skill](../.agents/skills/fretline-verify/SKILL.md) checks the staged snapshot and the specific behavior that changed. This repository instruction leaves your Git hooks alone.
 
@@ -73,7 +74,7 @@ The verifier starts a private server on a free port. Chrome opens Night Drive wi
 
 Use `uv run --no-sync python -m tests.verify --working-tree` to try changes before staging. The separate `uv run --no-sync python -m tests.smoke` command targets a running studio on port 7861 and can change its session.
 
-For the initial experiments and alternative model choices see [RESEARCH.md](../RESEARCH.md).
+See the [initial research](research.md) for experiments and alternative model choices.
 
 ## Review Codex sessions locally
 
