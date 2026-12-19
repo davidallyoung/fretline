@@ -95,17 +95,36 @@ Close the window to stop the studio. If audio preparation is in progress, wait f
 
 ## Run with Aspire
 
-Contributors can use the [Aspire CLI](https://aspire.dev/get-started/install-cli/) and Node.js with npm (tested with Aspire 17.0.2 and Node 26 on Windows). Complete the Python setup above first. From the repository root, run `npm ci` once and after changes to `package-lock.json`, then start the dashboard with
+Install the [Aspire CLI](https://aspire.dev/get-started/install-cli/), Node.js with npm and the Microsoft Edge WebView2 Runtime. Tested on Windows with Aspire 17.0.2 and Node 26. After reviewing the model terms, run these commands from the repository root. The optional Aspire group includes the desktop launcher and OpenTelemetry.
 
 ```powershell
+uv sync --locked --group aspire --group smoke
+npm ci
 aspire run
 ```
 
-Open the private dashboard link printed by the CLI. The dashboard uses HTTP on localhost with a login token, so keep that link private. Find **studio** under **Overview** and check **Console logs**. The AppHost runs `uv run --no-sync python -m fretline.web.app` here, keeping your CPU or CUDA environment, model cache and session. The process can be running while its health check still fails. Wait for “Studio ready” in the logs and a healthy resource after Night Drive analysis, then open the studio URL. The first run can take several minutes while Mega downloads. If startup fails, check the logs for model download errors, disk space or missing dependencies and repeat the appropriate locked sync command if needed.
+For CPU only, add `--no-group cuda --group cpu` to the sync command. Repeat the install commands after lockfile changes. For day-to-day work just run `aspire run`. The AppHost launches `uv run --no-sync python -m fretline.desktop` and opens Fretline in its own window. It keeps your selected Python environment, model cache and session. The desktop window and the studio URL share one server and one session.
 
-Press Ctrl+C in the Aspire terminal to stop the studio and release its port. For a detached run use `aspire stop`. Closing the dashboard leaves the server running. **Fretline.cmd** still works independently without Aspire or npm.
+Open the private dashboard link printed by the CLI. The dashboard uses HTTP on localhost with a login token. Keep that link private. Check **studio** in **Overview** and **Console logs**. The process can be running while the health check still fails. Wait for “Studio ready” after Night Drive analysis. The first run can take several minutes while Mega downloads. For missing packages repeat the locked sync above. For model errors check disk space and download access.
 
-Only one server may use a checkout's `.session`. Stop any previous launcher first. If another app owns port 7861, set `$env:FRETLINE_PORT = '17861'` in PowerShell before starting Aspire or the standalone launcher. Both use the same setting and bind only to 127.0.0.1. Use `Remove-Item Env:FRETLINE_PORT` to restore the default in that shell.
+### Inspect audio work
+
+Import a local WAV, separate it and generate a tab. In **Traces**, select the studio resource and open a trace to see the individual stages. Each import, separation job and tab job has its own trace. Worker timings start when the job runs, excluding queue time.
+
+- Import shows FFmpeg decoding, waveform, key and rhythm analysis. A YouTube import also times the fetch.
+- Separation shows Mega loading, inference (including overlap-add and temporary output), final WAV writes, optional guitar positioning and waveform summaries. A cached checkpoint still needs to load into memory.
+- Tab generation shows note detection and fingering. Generate another tab with a different capo to see `cached=true` on the detection span when it reuses notes.
+- **Structured logs** links stage results to spans. **Metrics** shows duration by stage and outcome, PyTorch CUDA bytes sampled after loading and inference, and playback failures when they occur. Allow a few seconds for export. The CUDA gauge is a sample of live tensor allocations, not peak or total GPU usage.
+
+Only Aspire launches enable export to the local dashboard. The instrumentation omits audio, song titles, paths, URLs and raw exception text. Console output can include local information. Review it before sharing.
+
+### Iterate and stop
+
+Restart **studio** in the dashboard to reload Python or reopen a closed window. For a browser-only session set `$env:FRETLINE_UI = 'browser'` before `aspire run` and open the studio link. Refresh the browser after frontend changes. Use `Remove-Item Env:FRETLINE_UI` for the desktop default.
+
+Press Ctrl+C in the Aspire terminal to stop the AppHost. For a detached run use `aspire stop`. Closing the dashboard leaves the AppHost running. **Fretline.cmd** and the desktop shortcut still work independently without Aspire or npm.
+
+Only one server may use a checkout's `.session`. Stop any previous launcher first. If another app owns port 7861, set `$env:FRETLINE_PORT = '17861'` before starting Aspire or Fretline.cmd. Use `Remove-Item Env:FRETLINE_PORT` to restore the default. The standalone desktop shortcut chooses a free port. All studio listeners bind to 127.0.0.1.
 
 ## Project layout
 

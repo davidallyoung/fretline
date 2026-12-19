@@ -9,4 +9,5 @@ $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
 $link.TargetPath = $python
 $link.WorkingDirectory = $PSScriptRoot
 $link.Arguments = '-m fretline.desktop'
+$link.IconLocation = (Join-Path $PSScriptRoot 'static\fretline.ico') + ',0'
 $link.Save()

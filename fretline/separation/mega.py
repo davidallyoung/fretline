@@ -11,6 +11,7 @@ import torch
 
 from fretline.audio import SR
 from fretline.paths import MODELS_DIR
+from fretline.telemetry import cuda_memory, stage
 
 URL = "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt"
 SHA256 = "c62820893bbf86d4e734f966bd142d9157cfc8bb8e79e9d8f9ea553f3ff3519f"
@@ -81,7 +82,9 @@ def separate(path, out_dir, progress):
     if shutil.disk_usage(out_dir).free < 8 * info.frames * (len(STEMS)+1) + 512 * 1024**2:
         raise ValueError("Insufficient workspace space for the 53-instrument pass.")
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = load_model(device)
+    with stage("mega.load", device=device, weights_cached=WEIGHTS.exists()):
+        model = load_model(device)
+        cuda_memory()
     fade = np.sin(np.arange(HOP) * np.pi / WINDOW).astype("float32")**2
     tail = np.zeros((len(STEMS), 2, HOP), np.float32)
     energy = np.zeros(len(STEMS))
@@ -89,7 +92,7 @@ def separate(path, out_dir, progress):
     peaks = np.zeros(len(STEMS))
     total = 0.
     with TemporaryDirectory(dir=out_dir) as work:
-        with ExitStack() as stack:
+        with stage("mega.inference", device=device), ExitStack() as stack:
             source = stack.enter_context(sf.SoundFile(path))
             outputs = [stack.enter_context(sf.SoundFile(Path(work)/(name+".wav"), "w",
                        samplerate=SR, channels=2, subtype="FLOAT")) for name in STEMS]
@@ -112,16 +115,18 @@ def separate(path, out_dir, progress):
                             outputs[j].write(data.T)
                         tail[j] = audio[:, HOP:] * (1 - fade)
                 progress(.94 * min(1., (start + 2*HOP) / (info.frames + HOP)))
-        kept = []
-        for j, name in enumerate(STEMS):
-            temp = Path(work)/(name+".wav")
-            if total > 0 and (energy[j] > total * 0.000063 or loudest[j] > total/info.frames * .001):
-                # Outputs are overlapping estimates. Protect each independent stem from clipping.
-                gain = min(1., .98 / peaks[j])
-                with sf.SoundFile(out_dir/(name+".wav"), "w", SR, 2, subtype="PCM_24") as dest:
-                    for data in sf.blocks(temp, blocksize=SR*4, dtype="float32"):
-                        dest.write(data * gain)
-                kept.append(name)
-            temp.unlink()
-            progress(.94+.06*(j+1)/len(STEMS))
-        return kept
+        cuda_memory()
+        with stage("mega.write"):
+            kept = []
+            for j, name in enumerate(STEMS):
+                temp = Path(work)/(name+".wav")
+                if total > 0 and (energy[j] > total * 0.000063 or loudest[j] > total/info.frames * .001):
+                    # Outputs are overlapping estimates. Protect each independent stem from clipping.
+                    gain = min(1., .98 / peaks[j])
+                    with sf.SoundFile(out_dir/(name+".wav"), "w", SR, 2, subtype="PCM_24") as dest:
+                        for data in sf.blocks(temp, blocksize=SR*4, dtype="float32"):
+                            dest.write(data * gain)
+                    kept.append(name)
+                temp.unlink()
+                progress(.94+.06*(j+1)/len(STEMS))
+            return kept

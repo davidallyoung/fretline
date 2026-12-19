@@ -7,8 +7,9 @@ from threading import Event, Thread
 
 from flask import g, request
 
-from fretline.paths import SESSION_DIR
-from fretline.web.server import StudioServer, own_session
+from fretline import telemetry
+from fretline.paths import ROOT, SESSION_DIR
+from fretline.web.server import StudioServer, own_session, studio_port
 
 LOADING = """
 <body style="background:#101113;color:white;font:18px Segoe UI;display:grid;place-items:center">
@@ -24,7 +25,8 @@ def notify(message):
 
 @contextmanager
 def serve(studio):
-    with StudioServer("127.0.0.1", 0, studio.app) as server:
+    port = studio_port() if telemetry.managed() else 0
+    with StudioServer("127.0.0.1", port, studio.app) as server:
         studio.prepare()
         thread = Thread(target=server.serve_forever)
         thread.start()
@@ -50,10 +52,13 @@ def busy(tracks):
 def run():
     import webview
 
+    # Give the window its own taskbar group instead of the Python executable's.
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Fretline.Studio")
     webview.settings["ALLOW_DOWNLOADS"] = True
     window = webview.create_window("Fretline", html=LOADING, width=1280, height=900,
                                    min_size=(720, 540), background_color="#101113")
     closed = Event()
+    failed = Event()
     pending = set()
     studio = None
 
@@ -64,12 +69,9 @@ def run():
 
     def start():
         nonlocal studio
-        if webview.renderer != "edgechromium":
-            notify("Install the Microsoft Edge WebView2 Runtime or use Fretline.cmd.")
-            window.events.closing -= can_close
-            window.destroy()
-            return
         try:
+            if webview.renderer != "edgechromium":
+                raise RuntimeError("Install the Microsoft Edge WebView2 Runtime or use Fretline.cmd.")
             # Show the window before loading PyTorch and the audio models.
             from fretline.web import app
 
@@ -88,10 +90,12 @@ def run():
                 studio = app
                 window.load_url(url)
                 closed.wait()
-        except Exception:
+        except (Exception, SystemExit):
+            failed.set()
             logging.exception("Desktop startup or shutdown failed")
             if not closed.is_set():
-                notify("Check .session/desktop.log for details. You can also use Fretline.cmd.")
+                if not telemetry.managed():
+                    notify("Check .session/desktop.log for details. You can also use Fretline.cmd.")
                 window.events.closing -= can_close
                 window.destroy()
 
@@ -99,11 +103,13 @@ def run():
     window.events.closing += can_close
     window.events.shown += thread.start
     try:
-        webview.start(gui="edgechromium")
+        webview.start(gui="edgechromium", icon=str(ROOT / "static" / "fretline.ico"))
     finally:
         closed.set()
         if thread.ident is not None:
             thread.join()
+    if failed.is_set() and telemetry.managed():
+        raise SystemExit("Desktop startup or shutdown failed. See the studio console logs.")
 
 
 def main():
@@ -113,8 +119,12 @@ def main():
                 sys.stdout = sys.stderr = (SESSION_DIR / "desktop.log").open("w", encoding="utf-8", buffering=1)
             run()
     except SystemExit as exc:
+        if telemetry.managed():
+            raise
         notify(str(exc))
     except Exception:
+        if telemetry.managed():
+            raise
         logging.exception("Cannot open Fretline")
         notify("Could not open Fretline. Check the desktop dependencies and WebView2 runtime.")
 

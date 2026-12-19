@@ -27,6 +27,11 @@ cuda = ["torch", "torchaudio"]
 cpu = ["torch", "torchaudio"]
 smoke = ["playwright>=1.66.1"]
 desktop = ["pywebview==6.2.1"]
+aspire = [
+    { include-group = "desktop" },
+    "opentelemetry-sdk>=1.46,<2",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.46,<2",
+]
 
 [tool.uv]
 cache-dir = ".uv-cache"

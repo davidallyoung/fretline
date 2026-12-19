@@ -23,7 +23,7 @@ The package estimate sums the file sizes recorded by the five added distribution
 
 Follow the [prototype setup](README.md#try-the-windows-desktop-prototype). The CPU command is `uv sync --locked --no-group cuda --group cpu --group desktop`. To update, close the app, pull the code and repeat the same sync command. Keep the existing model terms and first-run download notice. Mega needs about 1.37 GB on first use. Local files can then work offline. YouTube needs a network connection and Node.js.
 
-The shortcut targets the checkout's pythonw. The window hosts Flask on a free IPv4 loopback port in the same process. It never takes over an existing browser or Aspire service. All three launch paths use the checkout's session lock. A process exit releases the lock and socket even after a crash. Restart to reopen the existing saved song or demo. New imports and unexported edits are temporary. An abrupt exit may leave temporary audio on disk.
+The shortcut targets the checkout's pythonw. The standalone window hosts Flask on a free IPv4 loopback port in the same process. [Aspire development](README.md#run-with-aspire) launches this same window on the configured studio port and adds local OpenTelemetry diagnostics. It never takes over an existing browser or Aspire service. All three launch paths use the checkout's session lock. A process exit releases the lock and socket even after a crash. Restart to reopen the existing saved song or demo. New imports and unexported edits are temporary. An abrupt exit may leave temporary audio on disk.
 
 ## Before making this the default
 
