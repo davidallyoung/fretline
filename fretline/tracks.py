@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 import torch
 
-from fretline.telemetry import stage
+from fretline.telemetry import cache_lookup, outputs, stage, submit
 from fretline.audio.demo import synthesize
 from fretline.audio.io import describe
 from fretline.separation.pipeline import STEMS, separate
@@ -66,10 +66,12 @@ class Track:
                     wav.replace(self.part_path(name))
         update("Building waveforms", 1)
         self.collect()
+        outputs(stems=len(self.stems))
 
     def make_tab(self, part, channel, tuning, capo, update, threshold, detector="chords", positions=()):
         key = (part, channel, detector)
-        with stage("notes.detect", detector=detector, cached=key in self.events):
+        cache_lookup("notes", key in self.events)
+        with stage("notes.detect", detector=detector, cached=key in self.events, channel=channel):
             if key not in self.events:
                 self.events[key] = detect(
                     self.part_path(part), channel, lambda f: update("Detecting notes", f), detector)
@@ -84,23 +86,27 @@ class Track:
         tab["below"] = len(low)
         tab["lowest"] = min(low, default=None)
         tab["filtered"] = len(self.events[key]) - len(notes)
+        outputs(placed=len(notes) - tab["dropped"], unplaced=tab["dropped"], filtered=tab["filtered"])
         tab["settings"] = [tuning, capo, channel, part, threshold, "mega", detector, positions]
         return tab
 
     def run(self, mode, channel, tuning, capo, part="guitar", threshold=0, detector="chords",
             positions=()):
-        def update(stage, value):
-            self.status = {"stage": stage, "progress": round(100 * value)}
+        def update(message, value):
+            self.status = {"stage": message, "progress": round(100 * value)}
 
         try:
-            # Start the trace inside the worker, including failures handled below.
-            with stage("audio." + mode, demo=self.key == "demo"):
+            labels = {"demo": self.key == "demo"}
+            if mode in ("tab", "demo"):
+                labels.update(detector=detector, cached=(part, channel, detector) in self.events)
+            with stage("audio." + mode, **labels):
                 if mode in ("split", "demo"):
                     self.split(update)
                 tab = None
                 if mode in ("tab", "demo"):
                     tab = self.make_tab(part, channel, tuning, capo, update, threshold, detector, positions)
                 self.ready(tab)
+            return True
         except torch.cuda.OutOfMemoryError:
             self.status = {"error": "GPU memory is full. Close other GPU apps and try again."}
         except ValueError as exc:
@@ -108,6 +114,7 @@ class Track:
         except Exception:
             logger.exception("Audio processing failed")
             self.status = {"error": "Processing failed. Check the MVSep Mega download and try again."}
+        return False
 
 
 def describe_mix(path):
@@ -126,8 +133,9 @@ def prepare_tracks(cache, worker):
     saved = cache / "current"
     if (saved / "mix.wav").exists():
         current = Track("current", saved)
-        current.info["mix"] = describe_mix(current.mix)
-        current.collect()
+        with stage("studio.restore"):
+            current.info["mix"] = describe_mix(current.mix)
+            current.collect()
         tracks[current.key] = current
         current.ready()
     folder = cache / "demo"
@@ -135,10 +143,12 @@ def prepare_tracks(cache, worker):
     demo = Track("demo", folder)
     tracks["demo"] = demo
     if not demo.mix.exists():
-        synthesize(demo.mix)
+        with stage("demo.synthesize"):
+            synthesize(demo.mix)
     demo.info["mix"] = describe_mix(demo.mix)
     demo.collect()
     # Mega identifies the synthesized riff in Night Drive as keys.
     ready = "keys" in demo.stems
-    worker.submit(demo.run, "tab" if ready else "demo", "both", standard, 0, part="keys")
+    cache_lookup("demo.stems", ready)
+    submit(worker, demo, "tab" if ready else "demo", "both", standard, 0, part="keys")
     return tracks

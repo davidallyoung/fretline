@@ -109,12 +109,25 @@ Open the private dashboard link printed by the CLI. The dashboard uses HTTP on l
 
 ### Inspect audio work
 
-Import a local WAV, separate it and generate a tab. In **Traces**, select the studio resource and open a trace to see the individual stages. Each import, separation job and tab job has its own trace. Worker timings start when the job runs, excluding queue time.
+Import a WAV, separate it, generate a tab, then change the capo and generate again. In **Traces**, open **studio** → `job.split` or `job.tab`. For a command-line view run `aspire otel spans studio --limit 200 --format Json` in another terminal in the checkout. **Structured logs** links each server stage to its span, duration, outcome and exception type on failure.
 
-- Import shows FFmpeg decoding, waveform, key and rhythm analysis. A YouTube import also times the fetch.
-- Separation shows Mega loading, inference (including overlap-add and temporary output), final WAV writes, optional guitar positioning and waveform summaries. A cached checkpoint still needs to load into memory.
-- Tab generation shows note detection and fingering. Generate another tab with a different capo to see `cached=true` on the detection span when it reuses notes.
-- **Structured logs** links stage results to spans. **Metrics** shows duration by stage and outcome, PyTorch CUDA bytes sampled after loading and inference, and playback failures when they occur. Allow a few seconds for export. The CUDA gauge is a sample of live tensor allocations, not peak or total GPU usage.
+Read the waterfall from the outside in. `ui.split` measures the whole action through the final status poll and UI update. `job.split` covers the time from submission to worker completion. Inside that, `worker.queue` measures waiting and `audio.split` measures processing. The UI interval overlaps the job and is positioned approximately using the time its report arrives. Polling can add about 350 ms. Avoid adding parent and child durations together.
+
+- **Startup and import** — `studio.prepare` covers restoring the saved session and queuing Night Drive. `audio.import` includes upload or YouTube fetch, FFmpeg decoding, waveform, key and rhythm analysis.
+- **Separation** — expand `mega.load` to see download when needed, verification, construction, checkpoint loading and device transfer. A cached checkpoint still needs to load into memory. Compare with `mega.inference` (including overlap-add and temporary writes), final WAV writes, optional guitar positioning and waveform summaries.
+- **Tabs** — compare `notes.detect` with `tab.fingering` and `ui.render`. Fresh detection includes reading audio, resampling when needed, chord or melody inference and event processing. A capo change can reuse detections (`cached=true`). A tab already in the browser cache skips the worker entirely.
+
+In **Metrics**, allow five seconds for export. All instruments below start with `fretline.`. Filter by stage, action or job before comparing durations, and separate errors, demo work and cache hits where available.
+
+| Question | Instruments and interpretation |
+| --- | --- |
+| Where does time go? | `startup.duration` from Python process start through demo analysis, `job.duration`, `queue.duration`, `audio.duration` by stage, and `ui.duration` by action, all in seconds. `queue.depth` and `worker.active` show backlog and activity at collection time. |
+| How does work scale? | `job.realtime_factor` divides successful processing time by song duration. A value of 0.5 means 30 seconds per minute of audio. Compare similar jobs using `cache.lookups` and `analysis.outputs` for stems and placed, unplaced or filtered notes. |
+| Is the machine under pressure? | Compare `process.cpu` and `system.cpu` as percentages of total CPU capacity, `process.memory` (resident bytes), `system.memory.available`, `workspace.free` and cumulative `process.io` by direction. `stage.cpu.time` is CPU seconds across threads and can exceed elapsed time. |
+| Does GPU memory spike? | Compare live PyTorch `cuda.allocated` and `cuda.reserved` bytes with `cuda.peak` per job. Open a job's `cuda.peak_bytes` for the exact high-water mark including tensors already resident. CUDA instruments appear after initialization. |
+| Is playback or the UI slow? | `ui.duration` includes opening, imports, processing, cached tabs, rendering, preview synthesis, switching until playable, play starts by source, metronome toggles and export preparation. Check `playback.errors`, `http.duration` and `http.response.size` by endpoint and status. HTTP timing ends at response preparation and sizes use declared content lengths. |
+
+For short stages inspect the span's CPU seconds, change in resident bytes and OS read/write byte counts. These cover concurrent work in the Python process and exclude separate processes such as FFmpeg and WebView. OS I/O can include cached reads. A memory delta can be negative. The CUDA measurements cover PyTorch allocations only. Periodic gauges can miss short bursts.
 
 Only Aspire launches enable export to the local dashboard. The instrumentation omits audio, song titles, paths, URLs and raw exception text. Console output can include local information. Review it before sharing.
 

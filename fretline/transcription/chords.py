@@ -9,6 +9,8 @@ import onnxruntime as ort
 from scipy.ndimage import binary_closing
 from scipy.signal import find_peaks, resample_poly
 
+from fretline.telemetry import stage
+
 
 # The icassp_2022 model uses 172 output frames per 43,844-sample input.
 RATE = 22_050
@@ -21,6 +23,7 @@ MIN_FRAMES = 6  # 70 ms, short enough for quick picked runs
 
 
 @lru_cache(maxsize=1)
+@stage("chords.load")
 def _model():
     # Read the asset without importing Basic Pitch's optional Python ML stack.
     path = distribution("basic-pitch").locate_file(
@@ -115,8 +118,11 @@ def transcribe(audio, sr, progress):
         return []
     duration = len(samples) / sr
     if sr != RATE:
-        samples = resample_poly(samples, RATE, sr)
-    frames, onsets = _activations(samples, progress)
-    notes = _events(frames, onsets, duration)
+        with stage("notes.resample"):
+            samples = resample_poly(samples, RATE, sr)
+    with stage("chords.inference"):
+        frames, onsets = _activations(samples, progress)
+    with stage("chords.events"):
+        notes = _events(frames, onsets, duration)
     progress(1.0)
     return notes

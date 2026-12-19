@@ -3,9 +3,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Timer
+from time import perf_counter
 from uuid import uuid4
 
-from flask import Flask, abort, jsonify, request, send_file
+from flask import Flask, abort, g, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 import torch
 
@@ -30,10 +31,22 @@ def get_track(key):
 
 @app.before_request
 def local_only():
+    if request.endpoint not in ("static", "ready", "ui_timing"):
+        g.started = perf_counter()
     if request.host.split(":")[0] not in ("127.0.0.1", "localhost"):
         abort(403)
     if request.method != "GET" and request.headers.get("X-Fretline") != "local":
         abort(403)
+
+
+@app.after_request
+def measure_response(response):
+    if "trace_headers" in g:
+        response.headers.update(g.trace_headers)
+    if "started" in g:
+        telemetry.http_result(request.endpoint or "unknown", response.status_code,
+                              perf_counter() - g.started, response.content_length)
+    return response
 
 
 @app.errorhandler(HTTPException)
@@ -68,9 +81,19 @@ def playback_error():
     return {}
 
 
+@app.post("/ui-timing")
+def ui_timing():
+    if request.content_length is None or request.content_length > 256:
+        abort(400)
+    if not telemetry.ui_result(request.get_json(silent=True), request.headers.get("traceparent")):
+        abort(400)
+    return "", 204
+
+
 @app.post("/load")
 @telemetry.stage("audio.import")
 def load():
+    g.trace_headers = telemetry.trace_headers()
     data = request.get_json() if request.is_json else None
     if request.is_json and not isinstance(data, dict):
         abort(400, youtube.INVALID)
@@ -88,7 +111,8 @@ def load():
                 with telemetry.stage("youtube.fetch"):
                     title = youtube.fetch_audio(data.get("url"), source, MAX_SECONDS)
             else:
-                request.files["file"].save(source)
+                with telemetry.stage("upload.save"):
+                    request.files["file"].save(source)
             with telemetry.stage("ffmpeg.decode"):
                 decode(source, track.mix)
         track.info["mix"] = describe_mix(track.mix)
@@ -113,7 +137,8 @@ def release(key):
 def cleanup(folder, attempt=0):
     """Windows can hold WAV files open briefly after switching audio sources."""
     try:
-        folder.cleanup()
+        with telemetry.stage("track.cleanup", attempt=attempt):
+            folder.cleanup()
     except PermissionError:
         if attempt >= 6:
             app.logger.warning("Temporary audio is still locked in %s", folder.name)
@@ -180,7 +205,8 @@ def run(key):
     if not (track.status.get("ready") or track.status.get("error")):
         abort(409, "This track is already processing.")
     track.status = dict(stage="Queued", progress=0)
-    worker.submit(track.run, mode, channel, tuning, capo, part, threshold, detector, positions)
+    job = telemetry.submit(worker, track, mode, channel, tuning, capo, part, threshold, detector, positions)
+    g.trace_headers = telemetry.trace_headers(job)
     return {}, 202
 
 
@@ -200,6 +226,7 @@ def ready():
 
 def check_demo(demo):
     # Queued immediately after demo analysis. Later tab requests don't affect startup.
+    telemetry.startup_result(demo.status.get("error"))
     if error := demo.status.get("error"):
         app.logger.error("Night Drive preparation failed: %s", error)
         return error
