@@ -69,6 +69,24 @@ select{width:100%;padding-right:29px;appearance:none;background-image:url("data:
 select:hover,.secondary:hover{border-color:#55565f}
 #rate,.channel select{width:auto;height:32px;font-size:13px;margin-left:auto}
 #volume{width:82px;height:4px;margin:0 0 0 -8px}
+.rhythmRow{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-top:1px solid var(--border);margin-top:17px;padding-top:14px}
+#metronome,#rhythm{height:34px;gap:7px;font-size:13px}
+#metronome{padding:0 11px;border:1px solid #404148;background:#222328}
+#metronome[aria-pressed=true]{background:#40271f;border-color:#d4663e;color:#ff9975}
+#rhythm{font-variant-numeric:tabular-nums}
+#rhythmLabel,#rhythm svg{font-weight:400;color:var(--muted)}
+#rhythm svg{width:15px}
+#rhythm:hover,#rhythm:hover svg{color:#ff9975}
+#rhythmDialog button{float:none;font-size:14px}
+#rhythmDialog .config{grid-template-columns:1fr 1fr}
+#bpm{width:100%;height:41px;margin-top:8px;border-radius:8px;background:#222328;border:1px solid #3b3c42;color:white;padding:0 11px;cursor:text}
+.alignBeat{margin-top:16px;display:flex;align-items:center;gap:5px}
+#autoRhythm{margin-right:auto;font-size:13px}
+@media(max-width:500px){
+  #rhythmLabel{display:none}
+  #rhythmDialog{padding:18px}
+  #rhythmDialog button{padding:0 8px}
+}
 .settings{gap:17px}
 .config{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:14px}
 label{display:block;color:#b9bac3;font-size:13px;font-weight:500}

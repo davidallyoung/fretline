@@ -44,6 +44,12 @@
         <button class="plain" id="mute" aria-label="Mute"><span data-icon="volume"></span></button>
         <input id="volume" type="range" value=".8" min="0" max="1" step=".01" aria-label="Volume">
       </div>
+      <div class="rhythmRow">
+        <button id="metronome" aria-pressed="false" disabled><span data-icon="metronome"></span>Metronome</button>
+        <button id="rhythm" aria-haspopup="dialog" title="Adjust tempo and time signature" disabled>
+          <span id="rhythmLabel"></span><span id="rhythmValue">Analyzing…</span><span data-icon="edit"></span>
+        </button>
+      </div>
       <audio id="audio" preload="auto"></audio>
     </section>
     <section class="separation">
@@ -119,6 +125,27 @@
     </div>
   </form>
 </dialog>
+<dialog id="rhythmDialog" aria-labelledby="rhythmHeading">
+  <form id="rhythmForm">
+    <h2 id="rhythmHeading">Metronome settings</h2>
+    <p id="rhythmEstimate"></p>
+    <div class="config">
+      <label>Tempo (BPM)<input id="bpm" type="number" min="20" max="400" step="0.1" required></label>
+      <label>Time signature<select id="signature">
+        <option value="">No accent</option>
+        <option>2/4</option><option>3/4</option><option>4/4</option><option>5/4</option><option>7/4</option>
+        <option>6/8</option><option>9/8</option><option>12/8</option>
+      </select></label>
+    </div>
+    <label class="alignBeat"><input type="checkbox" id="alignBeat"> Set beat one at <span id="beatPosition"></span></label>
+    <p>Changing the tempo or setting beat one uses a steady click. In 6/8, 9/8 and 12/8 each click counts three eighth notes.</p>
+    <div class="imports">
+      <button type="button" class="plain" id="autoRhythm">Use estimate</button>
+      <button type="button" class="secondary" id="cancelRhythm">Cancel</button>
+      <button type="submit" class="primary">Apply</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="help">
   <form method="dialog"><button aria-label="Close" class="plain">×</button></form>
   <h2>Using Fretline</h2>
@@ -131,6 +158,7 @@
   <p>Turn on <b>Show notes</b> to see sounding pitches and octaves below the tab. Click a note to seek and see where you can play it in this tuning. String 1 is the top line. Dashed notes passed the filter but have no assigned fret. They appear in the note list in <b>Export TXT</b> and are silent in Tab playback.</p>
   <p><b>Key guide</b> estimates a major or minor key from the full mix. The percentage counts displayed pitches in that scale, including repeats. Gold underlines flag exceptions for review. Passing tones, bends and key changes can be intentional. A high percentage can still hide wrong octaves or timing. Changing the guide leaves the notes intact.</p>
   <p>Switch between <b>Mix</b>, <b>Stem</b> and <b>Tab</b> at the same time position. Tab plays a simple synthesized tone for each displayed note. It approximates sustain and plays bends as separate pitches.</p>
+  <p>Turn on <b>Metronome</b> to hear the beat during playback. A higher click marks beat one. The BPM and time signature are estimated from the full mix at original speed. Click them to correct the tempo or meter. To align the click, seek to a downbeat and set beat one there.</p>
   <p>Choose a tuning or click any string to change its open pitch. Strings run low to high in settings and high to low in the tab. Fret numbers are relative to the capo.</p>
   <p>Choose <b>Generate tab</b>, then click the tab to seek or press Space to play. Time markers are in seconds. Export a text copy to edit. Expect corrections for bends, distortion and overlapping guitars.</p>
   <p>Night Drive is a generated demo with a preprocessed guitar stem. Your own tracks start with the full mix.</p>
