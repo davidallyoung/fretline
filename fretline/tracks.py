@@ -64,24 +64,26 @@ class Track:
         update("Building waveforms", 1)
         self.collect()
 
-    def make_tab(self, part, channel, tuning, capo, update, threshold, detector="chords"):
+    def make_tab(self, part, channel, tuning, capo, update, threshold, detector="chords", positions=()):
         key = (part, channel, detector)
         if key not in self.events:
             self.events[key] = detect(
                 self.part_path(part), channel, lambda f: update("Detecting notes", f), detector)
         update("Finding fingerings", 1)
         notes = [n for n in self.events[key] if n["confidence"] >= threshold]
-        tab = assign(notes, tuning, capo, timed=True)
+        lead = part == "electric-guitar" or detector == "melody"
+        tab = assign(notes, tuning, capo, timed=True, lead=lead, positions=positions)
         tab["unplaced"] = _unplaced(notes, tab["groups"]) if tab["dropped"] else []
         tab["frets"] = FRETS
         low = [n["pitch"] for n in notes if n["pitch"] < min(tuning) + capo]
         tab["below"] = len(low)
         tab["lowest"] = min(low, default=None)
         tab["filtered"] = len(self.events[key]) - len(notes)
-        tab["settings"] = [tuning, capo, channel, part, threshold, "mega", detector]
+        tab["settings"] = [tuning, capo, channel, part, threshold, "mega", detector, positions]
         return tab
 
-    def run(self, mode, channel, tuning, capo, part="guitar", threshold=0, detector="chords"):
+    def run(self, mode, channel, tuning, capo, part="guitar", threshold=0, detector="chords",
+            positions=()):
         def update(stage, value):
             self.status = {"stage": stage, "progress": round(100 * value)}
 
@@ -90,7 +92,7 @@ class Track:
                 self.split(update)
             tab = None
             if mode in ("tab", "demo"):
-                tab = self.make_tab(part, channel, tuning, capo, update, threshold, detector)
+                tab = self.make_tab(part, channel, tuning, capo, update, threshold, detector, positions)
             self.ready(tab)
         except torch.cuda.OutOfMemoryError:
             self.status = {"error": "GPU memory is full. Close other GPU apps and try again."}

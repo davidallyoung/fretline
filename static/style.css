@@ -131,6 +131,12 @@ label{display:block;color:#b9bac3;font-size:13px;font-weight:500}
 .review{padding:12px 26px;border-bottom:1px solid var(--border);flex-wrap:wrap;font-size:13px;color:#c4c5cc}
 .review label{gap:10px}
 .review select{color:var(--text)}
+#changes{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted)}
+#changes span{display:flex;align-items:center;background:#213332;border-radius:6px;padding-left:10px}
+#changes button{font:13px var(--mono);color:#9ce4d4;min-height:30px}
+#changes button+button{font:18px "Segoe UI",sans-serif;padding:0 10px}
+#changes button:hover{color:white}
+#neck label{flex-wrap:wrap}
 #rangeHint{width:100%;color:#ffd28c}
 #compare{margin-left:auto}
 #precise{font:14px var(--mono);min-width:7ch}

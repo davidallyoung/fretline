@@ -235,6 +235,36 @@ def check_opening(page):
     print(f"Matched {matches}/4 opening pitches within 80 ms")
 
 
+def check_neck_position(page, output):
+    frets = page.locator(".fret")
+    original = frets.all_text_contents()
+    opening = frets.evaluate_all("els=>els.slice(0,4).map(el=>el.title)")
+    frets.first.click()
+    page.select_option("#position", "7")
+    expect(page.locator("#export")).to_be_enabled()
+    expect(page.locator("#position")).to_have_value("7")
+    assert frets.evaluate_all("els=>els.slice(0,4).map(el=>el.title)") == opening
+    assert frets.all_text_contents()[:4] != original[:4]
+    frets.nth(8).click()
+    page.select_option("#position", "auto")
+    expect(page.locator("#export")).to_be_enabled()
+    expect(page.locator("#changes button[aria-label]")).to_have_count(2)
+    page.locator("#changes button").first.click()
+    expect(page.locator("#position")).to_have_value("7")
+    page.locator(".sheet").screenshot(path=output / "neck.png")
+    viewport = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator(".sheet").screenshot(path=output / "neck-mobile.png")
+    assert page.evaluate("document.body.scrollWidth<=innerWidth")
+    page.locator("#changes button[aria-label]").last.click()
+    expect(page.locator("#export")).to_be_enabled()
+    page.locator("#changes button[aria-label]").click()
+    expect(page.locator("#position")).to_have_value("auto")
+    assert frets.all_text_contents() == original
+    page.set_viewport_size(viewport)
+    page.click("#restart")
+
+
 def check_playback(page):
     audio = page.locator("audio")
     frets = page.locator(".fret")
@@ -382,6 +412,7 @@ def exercise(pw, url, mix, output):
         page.locator("#help").screenshot(path=output / "guide.png")
         page.keyboard.press("Escape")
         check_metronome(page, output, mix)
+        check_neck_position(page, output)
         page.click("#youtube")
         expect(page.locator("#linkDialog")).to_contain_text("authorize the download")
         page.locator("#linkDialog").screenshot(path=output / "import.png")

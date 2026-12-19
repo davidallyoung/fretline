@@ -12,6 +12,7 @@ import torch
 from fretline.audio import youtube
 from fretline.audio.io import MAX_SECONDS, decode
 from fretline.paths import ROOT, SESSION_DIR
+from fretline.tablature.fingering import FRETS
 from fretline.tracks import Track, describe_mix, prepare_tracks, standard
 
 app = Flask(__name__, static_folder=ROOT / "static")
@@ -151,10 +152,22 @@ def run(key):
             any(type(p) is not int or not 28 <= p <= 75 for p in tuning)
             or type(capo) is not int or not 0 <= capo <= 12):
         abort(400, "Invalid tuning or capo.")
+    positions = data.get("positions", [])
+    if not isinstance(positions, list):
+        abort(400, "Expected a list of neck position changes.")
+    previous = -1
+    for change in positions:
+        if not isinstance(change, list) or len(change) != 2:
+            abort(400, "Each neck position needs a time and a fret.")
+        time, fret = change
+        if (type(time) not in (int, float) or not 0 <= time <= MAX_SECONDS or time <= previous
+                or fret is not None and (type(fret) is not int or not 0 <= fret <= FRETS - capo - 3)):
+            abort(400, "Choose valid fret ranges in time order.")
+        previous = time
     if not (track.status.get("ready") or track.status.get("error")):
         abort(409, "This track is already processing.")
     track.status = dict(stage="Queued", progress=0)
-    worker.submit(track.run, mode, channel, tuning, capo, part, threshold, detector)
+    worker.submit(track.run, mode, channel, tuning, capo, part, threshold, detector, positions)
     return {}, 202
 
 

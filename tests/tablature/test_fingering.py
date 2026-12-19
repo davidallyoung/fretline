@@ -12,6 +12,31 @@ def note(pitch, start=0.0, duration=0.2, confidence=0.9):
 
 
 class FingeringTests(unittest.TestCase):
+    def test_lead_run_uses_fretted_notes_and_keeps_half_steps_on_one_string(self):
+        pitches = [63, 64, 63, 60, 58, 55, 53, 48]
+        notes = [note(p, i * .15, .14) for i, p in enumerate(pitches)]
+        tab = assign(notes, STANDARD, timed=True, lead=True)
+        played = [g["notes"][0] for g in tab["groups"]]
+        self.assertEqual([(n["pitch"], n["start"], n["end"]) for n in played],
+                         [(n["pitch"], n["start"], n["end"]) for n in notes])
+        self.assertEqual(len({n["string"] for n in played[:3]}), 1)
+        self.assertTrue(all(5 <= n["fret"] <= 12 for n in played))
+        self.assertEqual(played[-1]["fret"], 8)
+
+    def test_position_changes_follow_the_phrase_without_transposing(self):
+        notes = [note(64, i / 10) for i in range(4)]
+        tab = assign(notes, STANDARD, positions=[[.1, 18], [.2, 8], [.3, None]])
+        self.assertEqual([g["notes"][0]["fret"] for g in tab["groups"]], [0, 19, 9, 0])
+        self.assertEqual(tab["dropped"], 0)
+
+    def test_position_is_relative_to_capo_and_allows_out_of_range_fallback(self):
+        notes = [note(42), note(66, 1), note(88, 2)]
+        tab = assign(notes, STANDARD, capo=2, positions=[[0, 8]])
+        played = [g["notes"][0] for g in tab["groups"]]
+        self.assertEqual([n["fret"] for n in played], [0, 9, 22])
+        for n in played:
+            self.assertEqual(STANDARD[6 - n["string"]] + 2 + n["fret"], n["pitch"])
+
     def test_retuning_does_not_fold_low_notes(self):
         notes = [note(37)]
         self.assertEqual(assign(notes, STANDARD), {"groups": [], "dropped": 1})
@@ -36,6 +61,8 @@ class FingeringTests(unittest.TestCase):
         chord = result["groups"][0]["notes"]
         self.assertEqual([p["string"] for p in chord], [1, 2, 3, 4, 5, 6])
         self.assertEqual([p["fret"] for p in chord], [0, 0, 1, 2, 2, 0])
+        self.assertEqual(assign(notes, STANDARD, lead=True), result)
+        self.assertEqual(assign(notes, STANDARD, positions=[[0, 12]]), result)
 
     def test_nearby_onsets_do_not_chain_into_one_chord(self):
         notes = [note(40), note(45, 0.03), note(50, 0.06)]
