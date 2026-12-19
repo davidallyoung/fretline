@@ -107,7 +107,7 @@ def _events(frames, onsets, duration):
     return sorted(events, key=lambda event: event["start"])
 
 
-def transcribe(audio, sr, progress):
+def transcribe(audio, sr, progress, *, refine=False):
     """Return time-ordered notes from mono audio, reporting progress in [0, 1]."""
     progress(0.0)
     samples = np.asarray(audio, dtype=np.float32)
@@ -121,8 +121,15 @@ def transcribe(audio, sr, progress):
         with stage("notes.resample"):
             samples = resample_poly(samples, RATE, sr)
     with stage("chords.inference"):
-        frames, onsets = _activations(samples, progress)
-    with stage("chords.events"):
-        notes = _events(frames, onsets, duration)
+        frames, onsets = _activations(samples, (lambda p: progress(.6 * p)) if refine else progress)
+    if refine:
+        from . import guitar
+        with stage("chords.guitar"):
+            prediction = guitar.predict(samples, frames, onsets, lambda p: progress(.6 + .39 * p))
+        with stage("chords.events"):
+            notes = guitar.events(prediction, frames, onsets, duration, samples)
+    else:
+        with stage("chords.events"):
+            notes = _events(frames, onsets, duration)
     progress(1.0)
     return notes

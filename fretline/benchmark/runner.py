@@ -27,6 +27,8 @@ def fingerprint(value):
 
 
 def environment():
+    from fretline.transcription.guitar import WEIGHTS
+
     try:
         rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
                                       stderr=subprocess.DEVNULL, text=True).strip()
@@ -35,6 +37,7 @@ def environment():
     files = [*(ROOT / "fretline").rglob("*.py"), ROOT / "static/metronome.js"]
     hashes = {p.relative_to(ROOT).as_posix(): sha256(p.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
               for p in files}
+    hashes[WEIGHTS.relative_to(ROOT).as_posix()] = sha256(WEIGHTS.read_bytes()).hexdigest()
     return dict(revision=rev, python=platform.python_version(),
                 pipeline=fingerprint({k: v for k, v in hashes.items() if "/benchmark/" not in k}),
                 scoring=fingerprint({k: v for k, v in hashes.items()
@@ -42,7 +45,8 @@ def environment():
                                      k.endswith(("/notes.py", "/auxiliary.py", "/clicks.py"))}),
                 dependencies={p: version(p) for p in ("numpy", "scipy", "torch", "bs-roformer",
                                                        "basic-pitch", "torchcrepe", "onnxruntime", "imageio-ffmpeg")},
-                chords="icassp_2022/nmp.onnx CPU", melody="torchcrepe full", mega=mega.SHA256,
+                chords="icassp_2022/nmp.onnx + Fretline guitar refiner CPU",
+                melody="torchcrepe full", mega=mega.SHA256,
                 melody_and_separation_device=torch.cuda.get_device_name() if torch.cuda.is_available() else "cpu")
 
 
