@@ -1,0 +1,4 @@
+interface:
+  display_name: "Fretline Pull Requests"
+  short_description: "Verify Fretline changes and attach PR visuals"
+  default_prompt: "Use $fretline-pr to prepare a Fretline pull request with verified screenshots and diagrams."
