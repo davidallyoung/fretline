@@ -6,7 +6,7 @@ from unittest.mock import patch
 import numpy as np
 import soundfile as sf
 
-import spatial
+from fretline.separation import spatial
 
 
 RATE = 44100

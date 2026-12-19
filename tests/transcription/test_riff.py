@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-import riff
+from fretline.transcription import riff
 
 
 RATE = 44_100

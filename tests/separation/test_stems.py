@@ -7,9 +7,8 @@ from unittest.mock import patch
 import numpy as np
 import soundfile as sf
 
-import mega
-from app import Track, app, tracks
-from demo import SR
+from fretline.audio import SR
+from fretline.separation import mega
 
 
 class StemTests(unittest.TestCase):
@@ -33,23 +32,3 @@ class StemTests(unittest.TestCase):
             self.assertAlmostEqual(np.max(abs(sf.read(path/"drums.wav")[0])), .98, places=5)
             self.assertEqual(progress, sorted(progress))
             self.assertEqual(progress[-1], 1.)
-
-    def test_model_specific_audio_and_notes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            song = Track("test-stems", Path(tmp))
-            tracks[song.key] = song
-            self.addCleanup(tracks.pop, song.key)
-            client = app.test_client()
-            for i, name in enumerate(("sw", "mega", "demucs")):
-                song.directory(name).mkdir(exist_ok=True)
-                path = song.part_path("guitar", name)
-                sf.write(path, np.full((SR,2), 0.1+i/10), SR)
-                song.collect(name)
-                with client.get(f"/audio/{song.key}/{name}/guitar", follow_redirects=True) as response:
-                    self.assertEqual(response.data, path.read_bytes())
-                event = dict(start=.2, end=.45, pitch=45+i, confidence=.85)
-                with patch("engine.detect", return_value=[event]) as detect:
-                    tab = song.make_tab("guitar","both",[40,45,50,55,59,64],0,lambda *args: None,0,name)
-                    self.assertEqual(detect.call_args.args[0], path)
-                    self.assertEqual(tab["groups"][0]["notes"][0]["pitch"], 45+i)
-            self.assertEqual(client.get(f"/audio/{song.key}/mega/kick").status_code, 404)

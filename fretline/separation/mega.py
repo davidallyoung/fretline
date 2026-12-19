@@ -9,11 +9,12 @@ import numpy as np
 import soundfile as sf
 import torch
 
-from demo import SR
+from fretline.audio import SR
+from fretline.paths import MODELS_DIR
 
 URL = "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt"
 SHA256 = "c62820893bbf86d4e734f966bd142d9157cfc8bb8e79e9d8f9ea553f3ff3519f"
-WEIGHTS = Path(__file__).resolve().parent / ".models" / "mega.ckpt"
+WEIGHTS = MODELS_DIR / "mega.ckpt"
 # Order from the official v1.0.21 YAML. Use the same 'vocals' key as the other engines.
 STEMS = tuple("""accordion acoustic-guitar back-vocal banjo bass bassoon bells bowed_strings
 brass cello clarinet congas digital-piano dobro double-bass drums electric-guitar flute

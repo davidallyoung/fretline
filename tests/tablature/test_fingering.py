@@ -1,6 +1,6 @@
 import unittest
 
-from fingering import assign
+from fretline.tablature.fingering import assign
 
 
 STANDARD = [40, 45, 50, 55, 59, 64]

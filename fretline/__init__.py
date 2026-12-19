@@ -1,0 +1,1 @@
+"""Fretline local guitar studio."""

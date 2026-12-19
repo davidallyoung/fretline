@@ -1,11 +1,8 @@
 import unittest
-from unittest.mock import patch
-from pathlib import Path
 
 import numpy as np
 
-from app import Track, standard
-from tonality import chroma, estimate
+from fretline.transcription.tonality import chroma, estimate
 
 
 class TonalityTests(unittest.TestCase):
@@ -29,18 +26,3 @@ class TonalityTests(unittest.TestCase):
         self.assertIsNone(estimate(chroma(np.zeros(44100), 44100)))
         self.assertIsNone(estimate(chroma(np.sin(2*np.pi*440*np.arange(44100)/44100), 44100)))
         self.assertIsNone(estimate(np.ones((400, 12))/12))
-
-    def test_timed_notes_preserve_strum_and_report_range(self):
-        events = [dict(start=start, end=1., pitch=pitch, confidence=.9)
-                  for start, pitch in [(0,36),(.20,45),(.227,52)]]
-        song = Track("test", Path("."))
-        def generate(detector, tuning):
-            return song.make_tab("left","both",tuning,0,lambda *args: None,.5,"mega",detector)
-        with patch("engine.detect", return_value=events) as detect:
-            tab = generate("chords", standard)
-            self.assertEqual(tab["below"], 1)
-            self.assertEqual(tab["lowest"], 36)
-            self.assertEqual(sorted(n["start"] for n in tab["groups"][0]["notes"]), [.20,.227])
-            self.assertEqual(generate("chords", [36,43,48,53,57,62])["below"], 0)
-            generate("melody", standard)
-            self.assertEqual(detect.call_count, 2)

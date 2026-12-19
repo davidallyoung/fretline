@@ -54,8 +54,8 @@ def compare(reference, observed, tolerance_ms):
 
 def generated():
     sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-    import engine
-    from fingering import assign
+    from fretline.tablature.fingering import assign
+    from fretline.transcription.detection import detect
 
     rate = 44100
     pitches = [36, 43, 45, 48, 50, 45, 43, 40, 62, 64, 67, 69] * 2
@@ -69,7 +69,7 @@ def generated():
     with TemporaryDirectory() as folder:
         path = Path(folder) / "phrase.wav"
         sf.write(path, np.column_stack((audio, audio)), rate)
-        events = engine.detect(path, "both", lambda _: None, "melody")
+        events = detect(path, "both", lambda _: None, "melody")
     tuning = [36, 43, 48, 53, 57, 62]
     tab = assign([e for e in events if e["confidence"] >= .5], tuning, timed=True)
     observed = [(n["start"], tuning[6-n["string"]] + n["fret"])

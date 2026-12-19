@@ -1,7 +1,10 @@
 """Optional browser integration test against the running local server."""
-from pathlib import Path
 import os
+from pathlib import Path
+
 from playwright.sync_api import sync_playwright, expect
+
+from fretline.paths import SESSION_DIR
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(channel='chrome', headless=True)
@@ -24,7 +27,7 @@ with sync_playwright() as pw:
             page.wait_for_function("document.querySelector('audio').currentTime>.6")
             assert page.locator("audio").get_attribute("src").endswith("/mega/electric-guitar")
             page.click("#play")
-            page.screenshot(path=".session/detail.png",full_page=True)
+            page.screenshot(path=SESSION_DIR / "detail.png", full_page=True)
             expect(page.locator("#keyEstimate")).to_contain_text("Estimated key")
             page.click('[data-part="left"]')
             expect(page.locator("#detector")).to_have_value("melody")
@@ -33,8 +36,8 @@ with sync_playwright() as pw:
             expect(page.locator("#export")).to_be_enabled(timeout=90000)
             print("Left", page.inner_text("#keyEstimate"), page.inner_text("#agreement"))
             expect(page.locator("#agreement")).to_contain_text("in scale")
-            page.locator(".sheet").screenshot(path=".session/review.png")
-            page.locator(".settings").screenshot(path=".session/settings.png")
+            page.locator(".sheet").screenshot(path=SESSION_DIR / "review.png")
+            page.locator(".settings").screenshot(path=SESSION_DIR / "settings.png")
             for fraction in [.01,.5,.97]:
                 delta=page.evaluate("""fraction=>{
                     const notes=document.querySelectorAll('.fret');
@@ -69,7 +72,7 @@ with sync_playwright() as pw:
             expect(page.locator("#export")).to_be_enabled()
             page.click("#reset")
         expect(page.locator("#export")).to_be_enabled()
-        page.screenshot(path=".session/studio.png")
+        page.screenshot(path=SESSION_DIR / "studio.png")
         page.click("#youtube")
         page.fill("#link", "https://www.youtube.com/playlist?list=example")
         page.click("#linkForm button[type=submit]")
@@ -93,7 +96,7 @@ with sync_playwright() as pw:
         page.wait_for_function("document.querySelector('audio').currentTime > .3")
         page.click("#guitar")
         page.click("#play")
-        page.set_input_files("#file", ".session/demo/mix.wav")
+        page.set_input_files("#file", SESSION_DIR / "demo" / "mix.wav")
         page.click("#split")
         expect(page.locator("#generate")).to_be_enabled(timeout=90000)
         page.click('[data-part="rhythm"]')
@@ -117,7 +120,7 @@ with sync_playwright() as pw:
         print(text[:360])
         assert "D2 G#2 B2 F#3 B3 Eb4" in text and "Capo 1" in text
         page.set_viewport_size({"width":390,"height":844})
-        page.screenshot(path=".session/mobile.png",full_page=True)
+        page.screenshot(path=SESSION_DIR / "mobile.png", full_page=True)
         assert page.evaluate("document.body.scrollWidth<=innerWidth")
         page.click("#reset")
         expect(page.locator("#export")).to_be_enabled()
@@ -126,5 +129,5 @@ with sync_playwright() as pw:
     finally:
         if errors:
             print(ascii(errors))
-        page.screenshot(path=".session/check.png",full_page=True)
+        page.screenshot(path=SESSION_DIR / "check.png", full_page=True)
         browser.close()

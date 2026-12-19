@@ -1,3 +1,4 @@
 @echo off
-"%~dp0.venv\Scripts\python.exe" "%~dp0launch.py"
+rem Keep the CUDA or CPU build selected by uv sync.
+uv run --directory "%~dp0." --no-sync python -m fretline
 if errorlevel 1 pause

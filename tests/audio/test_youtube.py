@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from youtube import fetch_audio, video_url
+from fretline.audio.youtube import fetch_audio, video_url
 
 
 class YouTubeTests(unittest.TestCase):
@@ -25,13 +25,13 @@ class YouTubeTests(unittest.TestCase):
                      "https://example.org/watch?v=abc_123-XYZ",
                      "https://youtube.com.example.org/watch?v=abc_123-XYZ",
                      "https://youtu.be/wrong-length", "ftp://youtu.be/abc_123-XYZ"]:
-            with self.subTest(link=link), patch("youtube.subprocess.run") as run:
+            with self.subTest(link=link), patch("fretline.audio.youtube.subprocess.run") as run:
                 with self.assertRaises(ValueError):
                     fetch_audio(link, Path("source"), 600)
                 run.assert_not_called()
 
     def test_unavailable_or_filtered_track(self):
-        with TemporaryDirectory() as folder, patch("youtube.subprocess.run") as run:
+        with TemporaryDirectory() as folder, patch("fretline.audio.youtube.subprocess.run") as run:
             source = Path(folder) / "audio"
             for code, stderr, message in [(0, "", "10 minutes"), (1, "Private video", "sign-in"),
                                           (1, "video unavailable", "another public video")]:

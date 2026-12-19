@@ -8,9 +8,10 @@ import numpy as np
 import soundfile as sf
 import torch
 
-from demo import SR
+from fretline.audio import SR
+from fretline.paths import MODELS_DIR
 
-WEIGHTS = Path(__file__).resolve().parent / ".models" / "sw.ckpt"
+WEIGHTS = MODELS_DIR / "sw.ckpt"
 URL = ("https://huggingface.co/Blakus/bs_roformer_sw_6stem/resolve/"
        "main/BS-Rofo-SW-Fixed.ckpt")
 SHA256 = "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e"

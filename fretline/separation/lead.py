@@ -1,19 +1,19 @@
 """Local second pass on an isolated guitar stem, predicting lead and residual rhythm."""
 from functools import lru_cache
 import hashlib
-from pathlib import Path
 import re
 
 import numpy as np
 import soundfile as sf
 import torch
 
-from demo import SR
+from fretline.audio import SR
+from fretline.paths import MODELS_DIR
 
 # Dry Paint Dealer Undr's single-target Lead/Rhythm Mel-Band RoFormer (epoch 72).
 URL = "https://huggingface.co/listra92/MyModels/resolve/aae55d81e0bce315bcb17bcf46c40f23cce41f5b/misc/model_mel_band_roformer_ep_72_sdr_3.2232.ckpt"
 HASH = "b3c47bca33609ca1ba0bb2d2076410bfd1eb941b051b72afc1f3e24d12b17eef"
-WEIGHTS = Path(__file__).resolve().parent / ".models" / "lead.ckpt"
+WEIGHTS = MODELS_DIR / "lead.ckpt"
 WINDOW = 3 * SR
 
 

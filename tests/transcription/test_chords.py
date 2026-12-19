@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from transcription import FRAME_SECONDS, _events, transcribe
+from fretline.transcription.chords import FRAME_SECONDS, _events, transcribe
 
 
 class TranscriptionTests(unittest.TestCase):

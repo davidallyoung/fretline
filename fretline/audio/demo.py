@@ -2,7 +2,8 @@
 import numpy as np
 import soundfile as sf
 
-SR = 44100
+from fretline.audio import SR
+
 RIFF = [
     [52, 59, 64, 67, 66, 64, 59, 55],
     [48, 55, 60, 64, 67, 64, 60, 55],

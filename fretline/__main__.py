@@ -1,6 +1,4 @@
 """Open the existing local studio, or start it in this console."""
-import os
-from pathlib import Path
 import subprocess
 import sys
 import time
@@ -22,11 +20,10 @@ def running():
 
 
 if __name__ == "__main__":
-    os.chdir(Path(__file__).resolve().parent)
     if running():
         webbrowser.open(URL)
     else:
-        server = subprocess.Popen([sys.executable, "app.py"])
+        server = subprocess.Popen([sys.executable, "-m", "fretline.web.app"])
         try:
             for _ in range(90):
                 if server.poll() is not None:

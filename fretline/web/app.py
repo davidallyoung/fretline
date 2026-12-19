@@ -1,0 +1,173 @@
+"""Fretline local server. One inference worker keeps GPU usage predictable."""
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Timer
+from uuid import uuid4
+
+from flask import Flask, abort, jsonify, request, send_file
+from werkzeug.exceptions import HTTPException
+import torch
+
+from fretline.audio import youtube
+from fretline.audio.io import MAX_SECONDS, decode
+from fretline.paths import ROOT, SESSION_DIR
+from fretline.separation.pipeline import MODELS
+from fretline.tracks import Track, describe_mix, prepare_tracks, standard
+
+app = Flask(__name__, static_folder=ROOT / "static")
+app.config["MAX_CONTENT_LENGTH"] = 300 * 1024 * 1024
+worker = ThreadPoolExecutor(max_workers=1)
+tracks = {}
+
+
+def get_track(key):
+    return tracks.get(key) or abort(404, "Track expired. Load the song again.")
+
+
+@app.before_request
+def local_only():
+    if request.host.split(":")[0] not in ("127.0.0.1", "localhost"):
+        abort(403)
+    if request.method != "GET" and request.headers.get("X-Fretline") != "local":
+        abort(403)
+
+
+@app.errorhandler(HTTPException)
+def http_error(exc):
+    return jsonify(error=exc.description), exc.code
+
+
+@app.get("/")
+def index():
+    return app.send_static_file("index.html")
+
+
+@app.get("/demo")
+def demo():
+    track = get_track("demo")
+    return dict(id="demo", mix=track.info["mix"], device="CUDA" if torch.cuda.is_available() else "CPU")
+
+
+@app.get("/resume")
+def resume():
+    track = tracks.get("current")
+    if not track:
+        return demo()
+    return dict(id=track.key, title="Saved song", mix=track.info["mix"],
+                device="CUDA" if torch.cuda.is_available() else "CPU")
+
+
+@app.post("/load")
+def load():
+    data = request.get_json() if request.is_json else None
+    if request.is_json and not isinstance(data, dict):
+        abort(400, youtube.INVALID)
+    if data is None and "file" not in request.files:
+        abort(400, "Select an audio file first.")
+    folder = TemporaryDirectory(dir=SESSION_DIR)
+    key = uuid4().hex
+    track = Track(key, Path(folder.name))
+    track.folder = folder
+    title = None
+    try:
+        with TemporaryDirectory(dir=track.path) as staging:
+            source = Path(staging) / "source"
+            if data is not None:
+                title = youtube.fetch_audio(data.get("url"), source, MAX_SECONDS)
+            else:
+                request.files["file"].save(source)
+            decode(source, track.mix)
+        track.info["mix"] = describe_mix(track.mix)
+    except ValueError as exc:
+        folder.cleanup()
+        abort(400, str(exc))
+    track.status = {"ready": True}
+    tracks[key] = track
+    return dict(id=key, mix=track.info["mix"], title=title)
+
+
+@app.delete("/track/<key>")
+def release(key):
+    if key not in ("demo", "current"):
+        track = tracks.pop(key, None)
+        if track is not None:
+            # Wait for any queued analysis of the previous song to finish.
+            worker.submit(cleanup, track.folder)
+    return {}, 200
+
+
+def cleanup(folder, attempt=0):
+    """Windows can hold WAV files open briefly after switching audio sources."""
+    try:
+        folder.cleanup()
+    except PermissionError:
+        if attempt >= 6:
+            app.logger.warning("Temporary audio is still locked in %s", folder.name)
+            return
+        retry = Timer(0.5 * 2**attempt, cleanup, args=(folder, attempt + 1))
+        retry.daemon = True
+        retry.start()
+
+
+@app.get("/audio/<key>/<kind>", defaults={"model": "demucs"})
+@app.get("/audio/<key>/<model>/<kind>")
+def audio(key, model, kind):
+    track = get_track(key)
+    if kind == "mix":
+        return send_file(track.mix, mimetype="audio/wav", conditional=True)
+    if kind not in track.versions.get(model, {}):
+        abort(404)
+    return send_file(track.part_path(kind, model), mimetype="audio/wav", conditional=True)
+
+
+@app.post("/run/<key>")
+def run(key):
+    track = get_track(key)
+    data = request.get_json()
+    if not isinstance(data, dict):
+        abort(400)
+    model = data.get("model", "sw")
+    if not isinstance(model, str) or model not in MODELS:
+        abort(400, "Choose a supported separator.")
+    mode = data.get("mode")
+    channel = data.get("channel", "both")
+    part = data.get("part", "guitar")
+    threshold = data.get("threshold", 0)
+    detector = data.get("detector", "chords")
+    if detector not in ("chords", "melody"):
+        abort(400, "Choose a note detection mode.")
+    if threshold not in (0, .5, .6):
+        abort(400, "Choose an available note filter.")
+    tuning = data.get("tuning", standard)
+    capo = data.get("capo", 0)
+    if mode not in ("split", "tab") or channel not in ("both", "0", "1"):
+        abort(400)
+    if mode == "tab" and (part not in MODELS[model] or part not in track.versions.get(model, {})):
+        abort(400, "Choose a separated track first.")
+    if mode == "split" and model in track.versions:
+        abort(409, "These stems are already available. Reload to refresh the list.")
+    if (not isinstance(tuning, list) or len(tuning) != 6 or
+            any(type(p) is not int or not 28 <= p <= 75 for p in tuning)
+            or type(capo) is not int or not 0 <= capo <= 12):
+        abort(400, "Invalid tuning or capo.")
+    if not (track.status.get("ready") or track.status.get("error")):
+        abort(409, "This track is already processing.")
+    track.status = dict(stage="Queued", progress=0)
+    worker.submit(track.run, mode, channel, tuning, capo, part, threshold, model, detector)
+    return {}, 202
+
+
+@app.get("/status/<key>")
+def status(key):
+    return get_track(key).status
+
+
+def main():
+    SESSION_DIR.mkdir(exist_ok=True)
+    tracks.update(prepare_tracks(SESSION_DIR, worker))
+    app.run(host="127.0.0.1", port=7861, threaded=True)
+
+
+if __name__ == "__main__":
+    main()

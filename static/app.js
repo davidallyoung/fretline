@@ -1,4 +1,7 @@
-'use strict';
+import {inScale, keyName, octaveName, pitchName, presets} from './music.js';
+import {synthesizeTab, tabText} from './tablature.js';
+import {drawStemWave, drawWave, waveBars} from './waveform.js';
+
 const $ = id => document.getElementById(id);
 const audio = $('audio');
 const icons = {
@@ -20,14 +23,6 @@ function icon(name) {
   return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+fill+'" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"><path d="'+icons[name]+'"/></svg>';
 }
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const presets = {
-  'E Standard':[40,45,50,55,59,64], 'E♭ Standard':[39,44,49,54,58,63],
-  'Drop D':[38,45,50,55,59,64], 'Drop C':[36,43,48,53,57,62],
-  'Hot Mulligan':[37,44,47,54,59,63], 'FACGCE':[41,45,48,55,60,64],
-  'DAEAC♯E':[38,45,52,57,61,64], 'Custom':null
-};
-const pitchName = p=>['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'][p%12];
-const octaveName = p=>pitchName(p)+(Math.floor(p/12)-1);
 const clock = t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 let track, source='mix', tab, busy=false, tuning=[...presets['E Standard']], capo=0;
 let context, splitter, gains, cursor, rowSize, activeRow, renderedRows=[], hit=[];
@@ -45,7 +40,6 @@ const tabs=new Map();
 const stems=()=>track?.versions?.[model];
 const stemUrl=key=>'/audio/'+track.id+'/'+model+'/'+key;
 
-const keyName=id=>pitchName(id)+(id<12?' major':' minor');
 const keyGuide=$('keyGuide');
 for(let id=0;id<24;id++)keyGuide.add(new Option(keyName(id),id));
 function setKeyEstimate(info){
@@ -58,15 +52,10 @@ function referenceKey(){
   if(keyGuide.value==='off')return null;
   return keyGuide.value==='auto'?track?.mix.tonality?.key??null:Number(keyGuide.value);
 }
-function inScale(pitch){
-  const id=referenceKey();
-  if(id===null)return true;
-  return (id<12?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10]).includes((pitch-id+24)%12);
-}
 function reviewKey(){
   const notes=tab?.groups.flatMap(group=>group.notes) || [];
   const key=referenceKey();
-  const outside=notes.filter(n=>!inScale(n.pitch)).length;
+  const outside=notes.filter(n=>!inScale(n.pitch,key)).length;
   $('agreement').textContent=key===null||!notes.length?'':Math.round(100*(1-outside/notes.length))+
     '% in scale · '+outside+' outside'+(outside?' (underlined)':'');
   $('agreement').title='Counts displayed notes including repeats. Scale membership cannot verify timing or octave.';
@@ -84,14 +73,7 @@ function stemButton(parent,key){
   add(btn,'span','stemName',label);
   const wave=stems()[key].wave;
   const mini=add(btn,'canvas','mini');
-  mini.width=240;mini.height=48;
-  const ctx=mini.getContext('2d');
-  ctx.fillStyle='#fff';
-  for(let i=0;i<80;i++){
-    const a=Math.floor(i*wave.length/80), b=Math.ceil((i+1)*wave.length/80);
-    const h=Math.max(2,Math.sqrt(Math.max(...wave.slice(a,b)))*46);
-    ctx.fillRect(i*3,(48-h)/2,2,h);
-  }
+  drawStemWave(mini,wave);
   add(btn,'small','',Math.round(stems()[key].level)+' dB');
   btn.title=label+' · average level in dBFS. Click to solo.';
 }
@@ -388,34 +370,6 @@ function releasePreview(){
   URL.revokeObjectURL(preview.url);
   preview=null;
 }
-function synthesizeTab(groups,duration){
-  // A local mono PCM WAV shares the media clock, seeking and speed controls
-  // with the original. Only allocate it when the listener asks to hear the tab.
-  const rate=22050, frames=Math.ceil(duration*rate);
-  const buffer=new ArrayBuffer(44+frames*2);
-  const view=new DataView(buffer);
-  const tag=(offset,s)=>[...s].forEach((c,i)=>view.setUint8(offset+i,c.charCodeAt(0)));
-  tag(0,'RIFF');tag(8,'WAVEfmt ');tag(36,'data');
-  for(const [offset,v] of [[4,36+frames*2],[16,16],[24,rate],[28,rate*2],[40,frames*2]])
-    view.setUint32(offset,v,true);
-  for(const [offset,v] of [[20,1],[22,1],[32,2],[34,16]])view.setUint16(offset,v,true);
-  const pcm=new Int16Array(buffer,44);
-  const wave=Array(1200).fill(0);
-  for(const group of groups)for(const note of group.notes){
-    const pitch=tuning[6-note.string]+capo+note.fret;
-    const step=2*Math.PI*440*2**((pitch-69)/12)/rate;
-    const first=Math.round(note.start*rate);
-    const last=Math.min(frames,Math.round(note.stop*rate));
-    for(let i=first;i<last;i++){
-      const age=(i-first)/rate,phase=step*(i-first);
-      const env=Math.min(1,age*250,(last-i)/(rate*.03))*Math.exp(-age*1.6);
-      pcm[i]+=4000*env*(Math.sin(phase)+.25*Math.sin(2*phase)+.09*Math.sin(3*phase));
-      const bin=Math.floor(i*wave.length/frames);
-      wave[bin]=Math.max(wave[bin],Math.abs(pcm[i])/6000);
-    }
-  }
-  return {url:URL.createObjectURL(new Blob([buffer],{type:'audio/wav'})),wave};
-}
 function routeAudio(){
   if(!gains) return;
   const selected=source==='guitar'?channel():'both';
@@ -465,7 +419,7 @@ function switchTo(kind,reset=false) {
 $('listenMix').onclick=$('mix').onclick=()=>switchTo('mix');
 $('listenStem').onclick=()=>switchTo('guitar');
 $('listenTab').onclick=()=>{
-  preview??=synthesizeTab(tab.groups,track.mix.duration);
+  preview??=synthesizeTab(tab.groups,track.mix.duration,tuning,capo);
   switchTo('tab');
 };
 $('tabPlay').onclick=()=>$('play').click();
@@ -511,7 +465,7 @@ function sync(){
   const t=audio.currentTime;
   $('now').textContent=clock(t);
   $('seek').value=t;
-  drawWave();
+  drawWave($('wave'),bars,t/track.mix.duration);
   if(!cursor)return;
   $('precise').textContent=clock(t)+'.'+String(Math.floor(t*100)%100).padStart(2,'0');
   const index=Math.min(renderedRows.length-1,Math.floor(t/rowSize));
@@ -530,31 +484,12 @@ function sync(){
 let bars=[];
 function redraw(){
   const canvas=$('wave');
-  const dpr=window.devicePixelRatio||1;
-  canvas.width=canvas.clientWidth*dpr;
-  canvas.height=canvas.clientHeight*dpr;
   const wave=(source==='tab'?preview:source==='guitar'?stems()[part]:track.mix).wave;
-  const total=Math.floor(canvas.clientWidth/3.4);
-  bars=Array.from({length:total},(_,i)=>{
-    const start=Math.floor(i*wave.length/total);
-    return Math.max(...wave.slice(start,Math.max(start+1,Math.floor((i+1)*wave.length/total))));
-  });
+  bars=waveBars(canvas,wave);
   const ticks=canvas.clientWidth>450?8:4;
   $('ticks').textContent='';
   for(let i=0;i<=ticks;i++) add($('ticks'),'span','',clock(track.mix.duration*i/ticks));
   sync();
-}
-function drawWave(){
-  const c=$('wave'), ctx=c.getContext('2d'), h=c.height, w=c.width;
-  ctx.clearRect(0,0,w,h);
-  const step=w/bars.length, position=audio.currentTime/track.mix.duration*w;
-  for(let i=0;i<bars.length;i++){
-    const height=Math.max(2,Math.pow(bars[i],.8)*h*.91);
-    ctx.fillStyle=i*step<position?'#ffd1b8':'#ff794b';
-    ctx.fillRect(i*step,(h-height)/2,step*.65,height);
-  }
-  ctx.fillStyle='#fff3da';
-  ctx.fillRect(position,0,1.6*devicePixelRatio,h);
 }
 function add(parent,tag,cls,txt=''){
   const el=document.createElement(tag);el.className=cls;el.textContent=txt;
@@ -598,8 +533,8 @@ function renderTab(){
       const el=add(grid,'span','fret',n.fret);
       el.style.left=onRow(n.start-t);
       el.style.top=(38+24*(n.string-1))+'px';
-      el.classList.toggle('outside',!inScale(n.pitch));
-      el.title=octaveName(n.pitch)+' · '+n.start.toFixed(3)+'s'+(!inScale(n.pitch)?' · Outside scale':'');
+      el.classList.toggle('outside',!inScale(n.pitch,referenceKey()));
+      el.title=octaveName(n.pitch)+' · '+n.start.toFixed(3)+'s'+(!inScale(n.pitch,referenceKey())?' · Outside scale':'');
       el.onclick=e=>{e.stopPropagation();seek(n.start)};
       // Keep both centers exact even for rapid repeats on the same string.
       const current={time:n.start,end:n.stop,el};
@@ -621,21 +556,12 @@ function renderTab(){
 }
 $('export').onclick=()=>{
   const title=$('title').textContent+' - '+models[model]+' - '+names[part]+(channel()==='both'?'':' - '+$('channel').selectedOptions[0].text);
-  const lines=[title,'Tuning (low to high) '+tuning.map(octaveName).join(' '),'Capo '+capo+' · Frets relative to capo','Time in seconds · Columns follow attacks, spacing is approximate',''];
-  if(referenceKey()!==null)lines.splice(3,0,'Key guide '+keyName(referenceKey())+' · '+$('agreement').textContent.replace(' (underlined)',''));
-  for(let i=0;i<tab.groups.length;i+=16){
-    const block=tab.groups.slice(i,i+16);
-    lines.push(block[0].time.toFixed(2)+'s');
-    for(let string=1;string<=6;string++){
-      lines.push(pitchName(tuning[6-string]).padStart(2)+'|'+block.map(g=>{
-        const n=g.notes.find(note=>note.string===string);
-        return String(n?.fret??'').padStart(3,'-')+'-';
-      }).join('')+'|');
-    }
-    lines.push('');
-  }
+  const text=tabText({
+    title, tuning, capo, groups:tab.groups, key:referenceKey(),
+    agreement:$('agreement').textContent.replace(' (underlined)','')
+  });
   const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/plain;charset=utf-8'}));
+  link.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
   link.download=title+' - tab.txt';link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),2000);
 };

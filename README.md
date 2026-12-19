@@ -38,21 +38,39 @@ If notes fall below your lowest string, check the stem for octave errors and lea
 
 ## Fresh installation
 
-Tested on Windows with Python 3.12, uv and an NVIDIA RTX 3080 Ti. Run from this folder in PowerShell. The PyTorch wheels require several GB of disk space. Use the CPU wheel index in place of cu128 on a CPU-only machine.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) on 64-bit Windows (x86-64). Open PowerShell in this folder. The project pins Python 3.12 and locks its dependencies in `uv.lock`. The default setup uses PyTorch with CUDA 12.8 and requires several GB of disk space.
 
 ```powershell
-uv venv --python 3.12 .venv
-uv pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128 --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match
-uv pip install -r requirements.txt
-uv pip install --no-deps basic-pitch==0.4.0
+uv sync --locked
 .\Fretline.cmd
 ```
 
-Only the ONNX asset is used from the Basic Pitch wheel. The Python interface and its TensorFlow dependencies are intentionally omitted. First use downloads the selected model weights (about 699 MB for BS-RoFormer SW and 1.37 GB for Mega) and caches them. The demo uses Demucs. Once models are cached, local files work offline. Mega temporarily needs about 3.4 GB of disk space per three minutes of audio. Use a CUDA GPU for practical processing times. For YouTube imports, install a current Node.js runtime on PATH (tested with Node 26). To update the downloader, run `uv pip install --upgrade "yt-dlp[default]"`.
+**CPU only** users can replace the sync command with `uv sync --locked --no-group cuda --group cpu`. Separation is much faster with a CUDA GPU. Both setups use the same launcher. It runs `uv run --no-sync python -m fretline` to keep the selected PyTorch build. Repeat your sync command after pulling dependency changes. For a server without automatic browser launch, run `uv run --no-sync python -m fretline.web.app`.
+
+The Basic Pitch wheel supplies the ONNX model. The uv metadata override in `pyproject.toml` skips the wheel's Python dependencies, including TensorFlow. Fretline runs the model with ONNX Runtime.
+
+First use downloads the selected model weights (about 699 MB for BS-RoFormer SW and 1.37 GB for Mega) and caches them. The demo uses Demucs. Once models are cached, local files work offline. Mega temporarily needs about 3.4 GB of disk space per three minutes of audio. For YouTube imports, install Node.js on PATH (tested with Node 26). To update the downloader, run `uv lock --upgrade-package yt-dlp`, then repeat your sync command.
+
+## Project layout
+
+| Location | Responsibility |
+| --- | --- |
+| [fretline/audio](fretline/audio) | Demo synthesis, YouTube import, decoding and waveform summaries |
+| [fretline/separation](fretline/separation) | Separator selection, instrument models, guitar roles and stereo positions |
+| [fretline/transcription](fretline/transcription) | Channel selection, melody and chord detectors, and key estimation |
+| [fretline/tablature](fretline/tablature) | Assigning detected notes to strings and frets |
+| [fretline/tracks.py](fretline/tracks.py) | Track lifecycle, analysis jobs, cached notes and session restoration |
+| [fretline/web](fretline/web) | Local Flask server, HTTP routes and background job scheduling |
+| [static](static) | Browser interface, music theory helpers, waveforms, tab playback and export |
+| [tests](tests) | Domain tests, cross-domain track tests and the browser smoke test |
+
+[fretline/paths.py](fretline/paths.py) keeps `.models` and `.session` at the repository root. Both directories stay local across environment rebuilds.
 
 ## Checks
 
-Run `.\.venv\Scripts\python.exe -m unittest discover -v` from this folder. To run the optional browser test with Chrome installed, start the server, install Playwright with `uv pip install playwright`, then run `.\.venv\Scripts\python.exe smoke.py`. It submits the generated demo as a fresh upload and checks playback, separation, alternate tuning, capo, channel selection and export. Screenshots go under `.session`.
+After syncing, run `uv run --no-sync python -m unittest discover -v` from this folder. For a single domain, use e.g. `uv run --no-sync python -m unittest discover -s tests/separation -v`.
+
+For the optional browser test, install Chrome and add `--group smoke` to your sync command to install Playwright. Start the server and run `uv run --no-sync python -m tests.smoke` in a second terminal. It submits the generated demo as a fresh upload and checks playback, separation, alternate tuning, capo, channel selection and export. Screenshots go under `.session`.
 
 For the initial experiments and alternative model choices see [RESEARCH.md](RESEARCH.md).
 
