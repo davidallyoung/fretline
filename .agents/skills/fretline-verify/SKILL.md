@@ -19,7 +19,7 @@ uv run --no-sync python -m tests.verify
 
 Use the environment described in [README](../../../README.md#checks) with Playwright and Chrome. In a linked worktree you can reuse the primary checkout's Python executable and pass `--models PATH` pointing at its .models directory. Keep the working directory here. Use `--working-tree` for exploration before staging.
 
-The default command runs the staged scripts and assets on a private loopback port with temporary audio. It exercises the generated demo, rejected playlist, fresh upload, separation, WAV download, retuning, channel and capo changes, export, playback, mobile layout and reset. Avoid pointing tests/smoke.py at the user's live studio. Keep recordings and verification artifacts local.
+The default command runs the staged scripts and assets on a private loopback port with temporary audio. It exercises the generated demo, rejected playlist, fresh upload, separation, WAV download, retuning, channel and capo changes, export, playback, mobile layout and reset. Avoid pointing tests/smoke.py at the user's live studio. Keep recordings and raw artifacts local. For pull requests, attach reviewed screenshots and diagrams using [fretline-pr](../fretline-pr/SKILL.md).
 
 ## Verify the actual change
 
