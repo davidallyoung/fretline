@@ -1,4 +1,4 @@
-"""Guard the split between training audio and benchmark performances."""
+"""Guard training targets and the split from benchmark performances."""
 
 import json
 from pathlib import Path
@@ -6,7 +6,22 @@ from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
 
-from tools.train_guitar import examples
+import numpy as np
+
+from fretline.transcription import chords
+from tools.train_guitar import examples, training_data
+
+
+class StringTargetTests(unittest.TestCase):
+    def test_octaves_get_distinct_string_targets_and_shared_onset_times(self):
+        audio = np.zeros(chords.RATE // 2, dtype="f")
+        start = 10 * chords.FRAME_SECONDS
+        notes = [(start, 45, .1, 1), (start, 57, .1, 3)]
+        data = training_data(audio, notes, strings=True)
+        targets = data[10, [45 - 28, 57 - 28], 64:]
+        np.testing.assert_array_equal(targets, [[1, 1, 0, 1, 0, 0, 0, 0],
+                                                [1, 1, 0, 0, 0, 1, 0, 0]])
+        self.assertTrue(np.isfinite(data).all())
 
 
 class TrainingSplitTests(unittest.TestCase):

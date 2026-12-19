@@ -51,7 +51,8 @@ def recording(source, annotations, offset):
     mono = samples.mean(axis=1)
     mono *= .92 / np.max(np.abs(mono))
     audio = resample_poly(mono, chords.RATE, rate)[offset * chords.RATE:]
-    notes = [(n["time"] - offset, round(n["value"]), n["duration"])
+    notes = [(n["time"] - offset, round(n["value"]), n["duration"],
+              int(track["annotation_metadata"]["data_source"]))
              for track in annotations["annotations"] if track["namespace"] == "note_midi"
              for n in track["data"] if n["time"] >= offset]
     return audio, notes
@@ -75,7 +76,7 @@ def exercises():
                     pitch = root + interval
                     start = 2 * bar + .05 + beat * gap + string * spread
                     length = rng.uniform(.65, 1.) * gap
-                    notes.append((start, pitch, length))
+                    notes.append((start, pitch, length, None))
                     t = np.arange(round(length * chords.RATE)) / chords.RATE
                     phase = t * 2 * np.pi * 440 * 2 ** ((pitch - 69) / 12)
                     wave = sum(np.sin(h * phase) * np.exp(-(h + 4) * t) / h
@@ -86,11 +87,14 @@ def exercises():
         yield audio * (.92 / max(abs(audio))), notes
 
 
-def training_data(audio, notes):
+def training_data(audio, notes, *, strings=False):
     frames, attacks = chords._activations(audio, lambda _: None)
     inputs = guitar.features(guitar.spectrum(audio), frames, attacks)
-    labels = np.zeros((*inputs.shape[:2], 2), dtype="f")
-    for seconds, midi, duration in notes:
+    if strings:
+        inputs = guitar.string_features(inputs, guitar._windows(audio, guitar.PHASE_WINDOW))
+    labels = np.zeros((*inputs.shape[:2], 8 if strings else 2), dtype="f")
+    width = 1.65 if strings else 1.35
+    for seconds, midi, duration, string in notes:
         pitch = midi - int(guitar.PITCHES[0])
         if not 0 <= pitch < labels.shape[1]:
             continue
@@ -100,29 +104,45 @@ def training_data(audio, notes):
         labels[start:stop, pitch, 1] = 1
         # Soft onset labels tolerate a small amount of annotation jitter.
         span = np.arange(max(0, start - 5), min(len(frames), start + 6))
-        curve = np.exp(-.5 * ((span - time) / 1.35) ** 2)
-        labels[span, pitch, 0] = np.maximum(labels[span, pitch, 0], curve)
+        curve = np.exp(-.5 * ((span - time) / width) ** 2)
+        channels = (0, 2 + string) if strings else (0,)
+        for channel in channels:
+            labels[span, pitch, channel] = np.maximum(labels[span, pitch, channel], curve)
     return np.concatenate([inputs, labels], axis=2).astype("e")
 
 
-def fit(dataset):
-    torch.manual_seed(74)
-    model = guitar.network().to("cuda", memory_format=torch.channels_last)
+def fit(dataset, *, strings=False):
+    torch.manual_seed(106 if strings else 74)
+    model = guitar.network(strings=strings).to("cuda", memory_format=torch.channels_last)
     optimizer = torch.optim.AdamW(model.parameters(), lr=.003, fused=True)
     steps = 5400
-    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, .004, total_steps=steps, pct_start=.08)
+    peak = .003 if strings else .004
+    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, peak, total_steps=steps, pct_start=.08)
     scale = torch.amp.GradScaler("cuda", init_scale=512)
-    weights = torch.tensor([3., 1.5], device="cuda").view(1, 2, 1, 1)
+    if strings:
+        size, length, channels = 12, 128, 64
+        positives = [2., 1.5] + [3.] * 6
+        weights = torch.tensor([1., .4] + [.5] * 6, device="cuda").view(1, 8, 1, 1)
+    else:
+        size, length, channels = 16, 96, 48
+        positives = [3., 1.5]
+        weights = None
+    pos_weight = torch.tensor(positives, device="cuda").view(1, -1, 1, 1)
     for step in range(steps):
-        windows = torch.randint(len(dataset) - 96, (16, 1)) + torch.arange(96)
+        windows = torch.randint(len(dataset) - length, (size, 1)) + torch.arange(length)
         batch = dataset[windows].cuda().permute(0, 3, 1, 2)
-        inputs, target = batch[:, :48].float(), batch[:, 48:].float()
+        inputs, target = batch[:, :channels].float(), batch[:, channels:].float()
         # Vary spectral gain and harmonic balance across training examples.
-        inputs[:, 8:43] *= 1 + .16 * torch.randn(16, 1, 1, 1, device="cuda")
-        inputs[:, 8:35] += .045 * torch.randn(16, 27, 1, 1, device="cuda")
+        gain = 1 + (.12 if strings else .16) * torch.randn(size, 1, 1, 1, device="cuda")
+        inputs[:, 8:43] *= gain
+        inputs[:, 8:35] += (.03 if strings else .045) * torch.randn(size, 27, 1, 1, device="cuda")
+        if strings:
+            inputs[:, 58:63] *= gain
+            inputs[:, 63:] += .11 * torch.randn(size, 1, 1, 1, device="cuda")
         optimizer.zero_grad(set_to_none=True)
         with torch.autocast("cuda", dtype=torch.float16):
-            loss = F.binary_cross_entropy_with_logits(model(inputs), target, pos_weight=weights)
+            loss = F.binary_cross_entropy_with_logits(model(inputs), target, weight=weights,
+                                                      pos_weight=pos_weight)
         scale.scale(loss).backward()
         scale.step(optimizer)
         scale.update()
@@ -132,20 +152,27 @@ def fit(dataset):
     return model.cpu()
 
 
-def train(root, destination):
-    if not torch.cuda.is_available():
-        raise RuntimeError("Training requires CUDA. Studio inference uses the CPU.")
-    acquire(root, download=False, extended=True)
-    takes = [training_data(*recording(*example)) for example in examples(root)]
+def dataset(root, *, strings=False):
+    takes = [training_data(*recording(*example), strings=strings) for example in examples(root)]
     if len(takes) != 149:
         raise ValueError("Expected 140 acoustic performances and nine electric endings")
     # Sample the much smaller electric collection twice.
     takes.extend(takes[-9:])
     real_frames = sum(map(len, takes))
-    takes.extend(training_data(*example) for example in exercises())
-    dataset = torch.from_numpy(np.concatenate(takes))
-    del takes
-    models = torch.nn.ModuleList([fit(dataset[:real_frames]), fit(dataset)])
+    if not strings:
+        takes.extend(training_data(*example) for example in exercises())
+    return torch.from_numpy(np.concatenate(takes)), real_frames
+
+
+def train(root, destination):
+    if not torch.cuda.is_available():
+        raise RuntimeError("Training requires CUDA. Studio inference uses the CPU.")
+    acquire(root, download=False, extended=True)
+    data, real_frames = dataset(root)
+    models = torch.nn.ModuleList([fit(data[:real_frames]), fit(data)])
+    del data
+    string_data, _ = dataset(root, strings=True)
+    models.append(fit(string_data, strings=True))
     state = {key: value.numpy() for key, value in models.state_dict().items()}
     destination.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(destination, **state)

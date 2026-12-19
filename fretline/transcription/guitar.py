@@ -16,10 +16,16 @@ from .chords import FRAME_SECONDS, HOP, MIN_FRAMES, RATE
 WEIGHTS = Path(__file__).with_name("guitar.npz")
 PITCHES = np.arange(28, 94)
 WINDOW = 2048
+PHASE_WINDOW = 1536
 FFT = 4096
 BLOCK = 512
-# Local polyphony uses 60 frames on either side. The network adds another 18.
-MARGIN = 80
+# Local polyphony uses 60 frames on either side. The widest network adds 28.
+MARGIN = 96
+
+
+def _windows(samples, size):
+    padded = np.pad(samples, (size // 2, size // 2 - 1))
+    return np.lib.stride_tricks.sliding_window_view(padded, size)[::HOP]
 
 
 def spectrum(samples):
@@ -29,8 +35,7 @@ def spectrum(samples):
     left = bins.astype(int)
     fraction = (bins - left).astype("f")
     window = np.hanning(WINDOW).astype("f")
-    padded = np.pad(samples, (WINDOW // 2, WINDOW // 2 - 1))
-    frames = np.lib.stride_tricks.sliding_window_view(padded, WINDOW)[::HOP]
+    frames = _windows(samples, WINDOW)
     result = np.empty((len(frames), len(bins)), dtype="f")
     for start in range(0, len(frames), BLOCK):
         power = abs(rfft(frames[start:start + BLOCK] * window, FFT))
@@ -72,6 +77,23 @@ def features(spectral, frames, attacks):
     return np.concatenate((context, bands, _rise(bands[:, :, 4::3], 3), evidence), axis=-1)
 
 
+def string_features(values, windows):
+    """Measure phase drift and energy at the first five harmonics of each pitch."""
+    frequencies = 440 * 2 ** ((PITCHES[:, None] - 69) / 12) * np.arange(1, 6)
+    bins = np.rint(frequencies * FFT / RATE).astype(int)
+    window = np.hanning(windows.shape[1]).astype("f")
+    peaks = np.empty((*values.shape[:2], 5), dtype="complex64")
+    for start in range(0, len(windows), BLOCK):
+        peaks[start:start + BLOCK] = rfft(windows[start:start + BLOCK] * window, FFT)[:, bins]
+    # Subtract the expected phase advance of an exactly tuned, steady tone.
+    rotation = np.exp(-2j * np.pi * HOP / RATE * frequencies).astype("complex64")
+    drift = np.zeros(peaks.shape, dtype="f")
+    drift[1:] = np.angle(peaks[1:] * rotation * peaks[:-1].conj())
+    pitch = np.broadcast_to((PITCHES - 56) / 30, values.shape[:2]).astype("f")
+    return np.concatenate((values, drift / np.pi, np.minimum(abs(_rise(drift, 1)), 1),
+                           np.log1p(10 * abs(peaks)) / 4, pitch[:, :, None]), axis=-1)
+
+
 class _Block(nn.Module):
     def __init__(self, dilation):
         super().__init__()
@@ -84,18 +106,21 @@ class _Block(nn.Module):
         return F.silu(x + self.layer(x))
 
 
-def network():
+def network(*, strings=False):
     # Wider pitch intervals let the model see thirds, fifths and octaves.
+    dilations = [(1, 1), (2, 3), (4, 7), (6, 12), (3, 4), (1, 1)]
+    if strings:
+        dilations = [(1, 1), (2, 3), (4, 7), (8, 12), (8, 5), (3, 4), (1, 1)]
     return nn.Sequential(
-        nn.Conv2d(48, 48, 3, padding=1, bias=False), nn.BatchNorm2d(48), nn.SiLU(),
-        *(_Block(d) for d in [(1, 1), (2, 3), (4, 7), (6, 12), (3, 4), (1, 1)]),
-        nn.Conv2d(48, 2, 1),
+        nn.Conv2d(64 if strings else 48, 48, 3, padding=1, bias=False),
+        nn.BatchNorm2d(48), nn.SiLU(), *(_Block(d) for d in dilations),
+        nn.Conv2d(48, 8 if strings else 2, 1),
     )
 
 
 @lru_cache(maxsize=1)
 def _model():
-    model = nn.ModuleList([network(), network()])
+    model = nn.ModuleList([network(), network(), network(strings=True)])
     with np.load(WEIGHTS, allow_pickle=False) as weights:
         model.load_state_dict({key: torch.from_numpy(weights[key]) for key in weights})
     return model.to(memory_format=torch.channels_last).eval()
@@ -103,24 +128,31 @@ def _model():
 
 @torch.inference_mode()
 def predict(samples, frames, attacks, progress):
-    """Return onset and sustain likelihoods, bounding feature memory on long songs."""
+    """Return mean onset and sustain, shared onset evidence and a string model onset."""
     net = _model()
     spectral = spectrum(samples)
-    output = np.empty((2, len(frames), len(PITCHES)), dtype="f")
+    # Pad the waveform once for the overlapping blocks.
+    windows = _windows(samples, PHASE_WINDOW)
+    output = np.empty((4, len(frames), len(PITCHES)), dtype="f")
     for start in range(0, len(frames), BLOCK):
         stop = min(len(frames), start + BLOCK)
         left = max(0, start - MARGIN)
         section = slice(left, stop + MARGIN)
         values = features(spectral[section], frames[section], attacks[section])
         x = torch.from_numpy(values).permute(2, 0, 1).unsqueeze(0)
-        # Average the recording-only and augmented models on identical inputs.
-        scores = ((net[0](x).sigmoid() + net[1](x).sigmoid()) * .5).numpy()[0]
-        output[:, start:stop] = scores[:, start-left:stop-left]
+        first = net[0](x).sigmoid()[0]
+        second = net[1](x).sigmoid()[0]
+        extra = string_features(values, windows[section])
+        check = net[2](torch.from_numpy(extra).permute(2, 0, 1).unsqueeze(0))[0, 0].sigmoid()
+        keep = slice(start - left, stop - left)
+        output[:2, start:stop] = ((first + second) * .5)[:, keep]
+        output[2, start:stop] = torch.minimum(first[0], second[0])[keep]
+        output[3, start:stop] = check[keep]
         progress(stop / len(frames))
     return output
 
 
-def _supported(onsets, attacks):
+def _supported(onsets, transient):
     """Lower the bar for a quiet voice when other strings sound together."""
     # Ignore the candidate itself when estimating how strong the strum is.
     nearby = np.maximum(0, maximum_filter1d(onsets, 7, axis=0) - .45)
@@ -129,9 +161,22 @@ def _supported(onsets, attacks):
     # evidence. Bound the boost so a strum alone cannot invent another voice.
     # Look for the same pitch within roughly two seconds on either side.
     repeated = maximum_filter1d(onsets, 321, axis=0)
-    transient = maximum_filter1d(attacks[:, PITCHES - 21], 5, axis=0)
     boost = other * (.1 + repeated) + transient - .5
     return onsets / (onsets + (1 - onsets) * np.exp(-boost))
+
+
+def _prune(starts, confidence, transient):
+    """Remove weak isolated guesses and likely octave or twelfth confusions."""
+    strong = maximum_filter1d(starts, 7, axis=0) >= .5
+    voices = strong.sum(axis=1, keepdims=True)
+    starts[(voices == 0) & (confidence < .2)] = 0
+    related = np.zeros_like(strong)
+    for interval in (12, 19):
+        related[:, interval:] |= strong[:, :-interval]
+        related[:, :-interval] |= strong[:, interval:]
+    # In a strum, keep a quiet doubled note with its own clear transient.
+    strummed = (voices >= 2) & (transient >= .6)
+    starts[related & (starts < .5) & (confidence < .5) & ~strummed] = 0
 
 
 def _repicks(starts, frames, attacks):
@@ -186,17 +231,24 @@ def _harmonics(starts, samples):
 
 def events(prediction, frames, attacks, duration, samples):
     """Keep the individual string times and end each note by its next pick."""
-    onsets, sustain = prediction
-    supported = _supported(onsets, attacks)
+    onsets, sustain, shared, check = prediction
+    transient = maximum_filter1d(attacks[:, PITCHES - 21], 5, axis=0)
+    supported = np.maximum(_supported(onsets, transient), .5 * check)
+    # A pick may peak a frame or two later in the phase-aware model. Use that
+    # evidence for filtering without moving the time of the original attack.
+    confidence = .5 * (shared + maximum_filter1d(check, 5, axis=0))
     starts = np.zeros_like(onsets)
     for k, evidence in enumerate(supported.T):
         peaks, _ = find_peaks(np.pad(evidence, 1), height=.25, distance=MIN_FRAMES)
         peaks -= 1
-        # Context can admit a quiet note in All detections. Keep the unboosted
-        # confidence for the Balanced and Strong only filters.
         starts[peaks, k] = onsets[peaks, k]
+    _prune(starts, confidence, transient)
+    detected = starts > 0
     _repicks(starts, frames, attacks)
     _harmonics(starts, samples)
+    # Recovered re-picks retain their low confidence.
+    confirmed = detected & (starts > 0)
+    starts[confirmed] = confidence[confirmed]
     result = []
     for k, pitch in enumerate(PITCHES):
         times = np.flatnonzero(starts[:, k])
