@@ -80,6 +80,19 @@ The Basic Pitch wheel supplies the ONNX model. The uv metadata override in `pypr
 
 Mega temporarily needs about 3.4 GB of disk space per three minutes of audio. Once Mega is cached, local files work offline. For YouTube imports, install Node.js on PATH (tested with Node 26). To update the downloader, run `uv lock --upgrade-package yt-dlp`, then repeat your sync command.
 
+## Try the Windows desktop prototype
+
+With the Microsoft Edge WebView2 Runtime installed, add `--group desktop` to your usual sync command. Keep any CPU or smoke flags. For example, for CUDA run
+
+```powershell
+uv sync --locked --group desktop
+.\New-FretlineShortcut.ps1
+```
+
+Double-click **Fretline** in this folder (the new shortcut, `Fretline.lnk`). You can copy the shortcut to your desktop. Regenerate it if you move the checkout. For diagnostics run `uv run --no-sync python -m fretline.desktop` or check `.session/desktop.log`.
+
+Close the window to stop the studio. If audio preparation is in progress, wait for it to finish and close again. Export before closing because new imports are temporary. Use one launcher per checkout at a time. The [desktop evaluation](DESKTOP.md) describes what works and what remains before packaging.
+
 ## Run with Aspire
 
 Contributors can use the [Aspire CLI](https://aspire.dev/get-started/install-cli/) and Node.js with npm (tested with Aspire 17.0.2 and Node 26 on Windows). Complete the Python setup above first. From the repository root, run `npm ci` once and after changes to `package-lock.json`, then start the dashboard with

@@ -195,14 +195,18 @@ def check_demo(demo):
     print("Studio ready. Night Drive analysis complete.", flush=True)
 
 
-def main():
+def prepare():
     global startup
+    tracks.update(prepare_tracks(SESSION_DIR, worker))
+    startup = worker.submit(check_demo, tracks["demo"])
+
+
+def main():
     port = studio_port()
     with own_session(SESSION_DIR), StudioServer("127.0.0.1", port, app) as server:
         print(f"Preparing Night Drive at http://127.0.0.1:{port} (first run downloads MVSep Mega).",
               flush=True)
-        tracks.update(prepare_tracks(SESSION_DIR, worker))
-        startup = worker.submit(check_demo, tracks["demo"])
+        prepare()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

@@ -26,6 +26,7 @@ dependencies = [
 cuda = ["torch", "torchaudio"]
 cpu = ["torch", "torchaudio"]
 smoke = ["playwright>=1.66.1"]
+desktop = ["pywebview==6.2.1"]
 
 [tool.uv]
 cache-dir = ".uv-cache"
