@@ -2,11 +2,11 @@
 // rendering the tab or a delayed animation frame doesn't move the pulse.
 export function createMetronome(audio){
   let context, output, timer, enabled=false, playing=false;
-  let beats=[], meter, downbeat, next=0;
+  let beats=[], meter, downbeat, next=0, level=1;
   const pending=new Map();
 
   function volume(){
-    if(output)output.gain.value=audio.muted?0:audio.volume;
+    if(output)output.gain.value=audio.muted?0:audio.volume*level;
   }
   function click(index, time){
     const accent=meter && (index-downbeat)%meter===0;
@@ -79,6 +79,10 @@ export function createMetronome(audio){
       output.connect(context.destination);
       volume();
       start();
+    },
+    setVolume(value){
+      level=value;
+      volume();
     },
     setGrid(times, pulses, first=0){
       stop();

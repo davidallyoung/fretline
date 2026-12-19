@@ -71,6 +71,14 @@ keyGuide.onchange=()=>{
 showNotes.onchange=()=>{if(tab)updateSheet()};
 
 const metronome=createMetronome(audio);
+const clickVolume=$('metronomeVolume');
+function updateClickVolume(){
+  metronome.setVolume(clickVolume.valueAsNumber/100);
+  $('clickPercent').value=clickVolume.value+'%';
+  clickVolume.setAttribute('aria-valuetext',$('clickPercent').value);
+}
+clickVolume.oninput=updateClickVolume;
+updateClickVolume();
 let rhythm, beatPosition;
 function enableClick(on){
   $('metronome').setAttribute('aria-pressed',on);

@@ -69,11 +69,18 @@ select{width:100%;padding-right:29px;appearance:none;background-image:url("data:
 select:hover,.secondary:hover{border-color:#55565f}
 #rate,.channel select{width:auto;height:32px;font-size:13px;margin-left:auto}
 #volume{width:82px;height:4px;margin:0 0 0 -8px}
-.rhythmRow{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;border-top:1px solid var(--border);margin-top:17px;padding-top:14px}
+.rhythmRow{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;border-top:1px solid var(--border);margin-top:17px;padding-top:14px;container-type:inline-size}
+.clickLevel{display:flex;align-items:center;gap:10px}
+#metronomeVolume{width:110px;height:20px;margin:0}
+#clickPercent{min-width:4ch;text-align:right;font:13px var(--mono)}
+@container (max-width:630px){
+  .clickLevel{order:1;width:100%}
+  #metronomeVolume{flex:1;min-width:0}
+}
 #metronome,#rhythm{height:34px;gap:7px;font-size:13px}
 #metronome{padding:0 11px;border:1px solid #404148;background:#222328}
 #metronome[aria-pressed=true]{background:#40271f;border-color:#d4663e;color:#ff9975}
-#rhythm{font-variant-numeric:tabular-nums}
+#rhythm{margin-left:auto;font-variant-numeric:tabular-nums}
 #rhythmLabel,#rhythm svg{font-weight:400;color:var(--muted)}
 #rhythm svg{width:15px}
 #rhythm:hover,#rhythm:hover svg{color:#ff9975}
