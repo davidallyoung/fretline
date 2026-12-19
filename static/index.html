@@ -41,19 +41,23 @@
         <button id="play" aria-label="Play" class="circle primary"><span data-icon="play"></span></button>
         <div id="timer"><b id="now">0:00</b> &nbsp;/&nbsp; <span id="length">0:16</span></div>
         <select id="rate" aria-label="Playback speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option selected value="1">1×</option><option value="1.25">1.25×</option></select>
-        <button class="plain" id="mute" aria-label="Mute"><span data-icon="volume"></span></button>
-        <input id="volume" type="range" value=".8" min="0" max="1" step=".01" aria-label="Volume">
+        <button class="plain" id="mute" aria-label="Mute all" title="Mute all"><span data-icon="volume"></span></button>
+        <div class="level">
+          <label for="volume">Track volume</label>
+          <input id="volume" type="range" min="0" max="100" value="80">
+          <output for="volume">80%</output>
+        </div>
       </div>
       <div class="rhythmRow">
         <button id="metronome" aria-pressed="false" disabled><span data-icon="metronome"></span>Metronome</button>
-        <div class="clickLevel">
+        <button id="rhythm" aria-haspopup="dialog" title="Adjust tempo and time signature" disabled>
+          <span id="rhythmLabel"></span><span id="rhythmValue">Analyzing…</span><span data-icon="edit"></span>
+        </button>
+        <div class="level">
           <label for="metronomeVolume">Click volume</label>
           <input id="metronomeVolume" type="range" min="0" max="200" value="100" step="5">
           <output id="clickPercent" for="metronomeVolume">100%</output>
         </div>
-        <button id="rhythm" aria-haspopup="dialog" title="Adjust tempo and time signature" disabled>
-          <span id="rhythmLabel"></span><span id="rhythmValue">Analyzing…</span><span data-icon="edit"></span>
-        </button>
       </div>
       <audio id="audio" preload="auto"></audio>
     </section>
@@ -163,7 +167,8 @@
   <p>Turn on <b>Show notes</b> to see sounding pitches and octaves below the tab. Click a note to seek and see where you can play it in this tuning. String 1 is the top line. Dashed notes passed the filter but have no assigned fret. They appear in the note list in <b>Export TXT</b> and are silent in Tab playback.</p>
   <p><b>Key guide</b> estimates a major or minor key from the full mix. The percentage counts displayed pitches in that scale, including repeats. Gold underlines flag exceptions for review. Passing tones, bends and key changes can be intentional. A high percentage can still hide wrong octaves or timing. Changing the guide leaves the notes intact.</p>
   <p>Switch between <b>Mix</b>, <b>Stem</b> and <b>Tab</b> at the same time position. Tab plays a simple synthesized tone for each displayed note. It approximates sustain and plays bends as separate pitches.</p>
-    <p>Turn on <b>Metronome</b> to hear the beat during playback. A higher click marks beat one. Adjust <b>Click volume</b> to balance the metronome against the song. The player’s volume and mute affect both. The BPM and time signature are estimated from the full mix at original speed. Click them to correct the tempo or meter. To align the click, seek to a downbeat and set beat one there.</p>
+  <p>Turn on <b>Metronome</b> to hear the beat during playback. A higher click marks beat one. Adjust <b>Track volume</b> and <b>Click volume</b> independently. Set either to 0% to hear the other alone. The speaker button mutes both.</p>
+  <p>The BPM and time signature are estimated from the full mix at original speed. Click them to correct the tempo or meter. To align the click, seek to a downbeat and set beat one there.</p>
   <p>Choose a tuning or click any string to change its open pitch. Strings run low to high in settings and high to low in the tab. Fret numbers are relative to the capo.</p>
   <p>Choose <b>Generate tab</b>, then click the tab to seek or press Space to play. Time markers are in seconds. Export a text copy to edit. Expect corrections for bends, distortion and overlapping guitars.</p>
   <p>Night Drive is a generated demo with a preprocessed guitar stem. Your own tracks start with the full mix.</p>

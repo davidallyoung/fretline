@@ -15,7 +15,7 @@ A local Windows studio for separating instruments, comparing their audio and gen
 
 The player shows estimated BPM at original speed and the time signature before separation. Turn on **Metronome** and press Play to hear clicks on the detected beats. A higher click marks the start of each bar. The click follows playback speed and seeking across Mix, Stem and Tab. It stays out of the downloaded audio.
 
-Use **Click volume** to adjust the metronome without changing the song. The slider goes from silent at 0% to twice the default gain at 200%. The main volume and mute affect both. Your click level stays the same when you switch songs and returns to 100% when you reload the page.
+Adjust **Track volume** and **Click volume** independently during playback. Turn the track down to 0% to practice with just the click while the tab keeps moving. The speaker button mutes both without changing either slider. Click volume goes up to twice the default gain at 200%. Both settings carry over between songs until you reload the page, when they return to 80% for the track and 100% for the click.
 
 Click the BPM and time signature to make corrections. Changing just the meter keeps the detected beat times. Changing the BPM or choosing **Set beat one** creates an evenly spaced click. To align it, pause and seek to a downbeat before opening the settings. **Use estimate** restores the detected timing. These settings reset when you open a song.
 

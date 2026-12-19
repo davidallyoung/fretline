@@ -6,7 +6,8 @@ export function createMetronome(audio){
   const pending=new Map();
 
   function volume(){
-    if(output)output.gain.value=audio.muted?0:audio.volume*level;
+    // Keep the original click level at 100% regardless of the track fader.
+    if(output)output.gain.value=audio.muted?0:.8*level;
   }
   function click(index, time){
     const accent=meter && (index-downbeat)%meter===0;
