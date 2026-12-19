@@ -4,6 +4,7 @@
 __pycache__/
 *.log
 .session/
+.benchmark/
 .env
 .env.*
 !.env.example
