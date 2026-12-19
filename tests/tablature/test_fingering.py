@@ -4,7 +4,7 @@ from fretline.tablature.fingering import assign
 
 
 STANDARD = [40, 45, 50, 55, 59, 64]
-HOT_MULLIGAN = [37, 44, 47, 54, 59, 63]
+CUSTOM = [37, 44, 47, 54, 59, 63]
 
 
 def note(pitch, start=0.0, duration=0.2, confidence=0.9):
@@ -15,7 +15,7 @@ class FingeringTests(unittest.TestCase):
     def test_retuning_does_not_fold_low_notes(self):
         notes = [note(37)]
         self.assertEqual(assign(notes, STANDARD), {"groups": [], "dropped": 1})
-        self.assertEqual(assign(notes, HOT_MULLIGAN), {
+        self.assertEqual(assign(notes, CUSTOM), {
             "groups": [{"time": 0, "notes": [{"string": 6, "fret": 0, "pitch": 37}]}],
             "dropped": 0,
         })

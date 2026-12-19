@@ -8,11 +8,11 @@ This document records the initial research. The [running prototype](README.md) u
 
 | Listening test | Passage to choose | What to check |
 | --- | --- | --- |
-| Hot Mulligan | Interlocking picked parts with open strings ringing | Can we follow one guitar and keep sustained notes on separate strings in the chosen tuning? |
+| Alternate tuning | Interlocking picked parts with open strings ringing | Can we follow one guitar and keep sustained notes on separate strings in the chosen tuning? |
 | Pearl Jam | A lead phrase over a crunchy rhythm part | Count extra notes from the rhythm guitar and check whether bends turn into several attacks. |
 | Midland | A short electric fill with double-stops over acoustic strumming | Can we keep both pitches of the double-stop while rejecting the strumming? Listen for any slide or steel line that overlaps the fill. |
 
-**Tuning belongs in the first version.** In [Hot Mulligan's 2025 AMA](https://www.reddit.com/r/indieheads/comments/1nbu1e8/were_hot_mulligan_ask_us_anything/), Chris gave C♯ G♯ B F♯ B E♭ for “Island in the Sun” and said the band uses it widely. Offer this as an editable preset alongside standard and Drop D, with a per-part capo setting. Confirm the tuning for each song. The low C♯2 is MIDI 37, below standard E2 (40). Test that the detector retains it and the position solver offers the open sixth string. Changing the tuning after transcription should recalculate positions from sounding pitches.
+**Tuning belongs in the first version.** Support custom tuning alongside standard and Drop D, with a per-part capo setting. Confirm the tuning for each song. For example, a low C♯2 is MIDI 37, below standard E2 (40). Test that the detector retains it and the position solver offers the open sixth string. Changing the tuning after transcription should recalculate positions from sounding pitches.
 
 **Model comparison.** Use the note-to-tab route below for alternate tunings, starting with Riley's guitar model and Basic Pitch. Keep pitch contours where available to help a player check bends. For standard tuning, also try Guitab for a quick GP5 and [TabCNN with GuitarProFX](https://robust-guitar-tabs.github.io/) for an electric-specific comparison. The authors released [12 annotated electric performances and weights](https://zenodo.org/records/11406378). Their frame-level tab F1 rose from 0.447 to 0.585 with GuitarProFX training. Compare on the same audio with the same metric before ranking models. The [ONNX port](https://huggingface.co/cstr/tabcnn-onnx) outputs per-string predictions through fret 19, so it needs note segmentation and cannot capture every high solo position.
 
