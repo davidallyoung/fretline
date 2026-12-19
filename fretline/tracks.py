@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 
 import torch
 
+from fretline.telemetry import stage
 from fretline.audio.demo import synthesize
 from fretline.audio.io import describe
 from fretline.separation.pipeline import STEMS, separate
@@ -43,6 +44,7 @@ class Track:
     def part_path(self, part):
         return self.directory / (part + ".wav")
 
+    @stage("stems.waveforms")
     def collect(self):
         self.stems = {name: describe(self.part_path(name))
                       for name in STEMS if self.part_path(name).is_file()}
@@ -51,6 +53,7 @@ class Track:
         versions = {"mega": self.stems} if self.stems else {}
         self.status = dict(ready=True, versions=versions, tab=tab)
 
+    @stage("stems.separate")
     def split(self, update):
         self.directory.mkdir(exist_ok=True)
         update("Loading separation model", 0)
@@ -66,13 +69,15 @@ class Track:
 
     def make_tab(self, part, channel, tuning, capo, update, threshold, detector="chords", positions=()):
         key = (part, channel, detector)
-        if key not in self.events:
-            self.events[key] = detect(
-                self.part_path(part), channel, lambda f: update("Detecting notes", f), detector)
+        with stage("notes.detect", detector=detector, cached=key in self.events):
+            if key not in self.events:
+                self.events[key] = detect(
+                    self.part_path(part), channel, lambda f: update("Detecting notes", f), detector)
         update("Finding fingerings", 1)
         notes = [n for n in self.events[key] if n["confidence"] >= threshold]
         lead = part == "electric-guitar" or detector == "melody"
-        tab = assign(notes, tuning, capo, timed=True, lead=lead, positions=positions)
+        with stage("tab.fingering", notes=len(notes)):
+            tab = assign(notes, tuning, capo, timed=True, lead=lead, positions=positions)
         tab["unplaced"] = _unplaced(notes, tab["groups"]) if tab["dropped"] else []
         tab["frets"] = FRETS
         low = [n["pitch"] for n in notes if n["pitch"] < min(tuning) + capo]
@@ -88,12 +93,14 @@ class Track:
             self.status = {"stage": stage, "progress": round(100 * value)}
 
         try:
-            if mode in ("split", "demo"):
-                self.split(update)
-            tab = None
-            if mode in ("tab", "demo"):
-                tab = self.make_tab(part, channel, tuning, capo, update, threshold, detector, positions)
-            self.ready(tab)
+            # Start the trace inside the worker, including failures handled below.
+            with stage("audio." + mode, demo=self.key == "demo"):
+                if mode in ("split", "demo"):
+                    self.split(update)
+                tab = None
+                if mode in ("tab", "demo"):
+                    tab = self.make_tab(part, channel, tuning, capo, update, threshold, detector, positions)
+                self.ready(tab)
         except torch.cuda.OutOfMemoryError:
             self.status = {"error": "GPU memory is full. Close other GPU apps and try again."}
         except ValueError as exc:
@@ -104,7 +111,13 @@ class Track:
 
 
 def describe_mix(path):
-    return dict(describe(path), tonality=tonality.analyze(path), rhythm=rhythm.analyze(path))
+    with stage("mix.waveform"):
+        mix = describe(path)
+    with stage("mix.key"):
+        mix["tonality"] = tonality.analyze(path)
+    with stage("mix.rhythm"):
+        mix["rhythm"] = rhythm.analyze(path)
+    return mix
 
 
 def prepare_tracks(cache, worker):

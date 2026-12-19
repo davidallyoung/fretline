@@ -9,6 +9,7 @@ from flask import Flask, abort, jsonify, request, send_file
 from werkzeug.exceptions import HTTPException
 import torch
 
+from fretline import telemetry
 from fretline.audio import youtube
 from fretline.audio.io import MAX_SECONDS, decode
 from fretline.paths import ROOT, SESSION_DIR
@@ -48,7 +49,8 @@ def index():
 @app.get("/demo")
 def demo():
     track = get_track("demo")
-    return dict(id="demo", mix=track.info["mix"], device="CUDA" if torch.cuda.is_available() else "CPU")
+    return dict(id="demo", mix=track.info["mix"], diagnostics=telemetry.managed(),
+                device="CUDA" if torch.cuda.is_available() else "CPU")
 
 
 @app.get("/resume")
@@ -56,11 +58,18 @@ def resume():
     track = tracks.get("current")
     if not track:
         return demo()
-    return dict(id=track.key, title="Saved song", mix=track.info["mix"],
+    return dict(id=track.key, title="Saved song", mix=track.info["mix"], diagnostics=telemetry.managed(),
                 device="CUDA" if torch.cuda.is_available() else "CPU")
 
 
+@app.post("/playback-error")
+def playback_error():
+    telemetry.playback_error()
+    return {}
+
+
 @app.post("/load")
+@telemetry.stage("audio.import")
 def load():
     data = request.get_json() if request.is_json else None
     if request.is_json and not isinstance(data, dict):
@@ -76,10 +85,12 @@ def load():
         with TemporaryDirectory(dir=track.path) as staging:
             source = Path(staging) / "source"
             if data is not None:
-                title = youtube.fetch_audio(data.get("url"), source, MAX_SECONDS)
+                with telemetry.stage("youtube.fetch"):
+                    title = youtube.fetch_audio(data.get("url"), source, MAX_SECONDS)
             else:
                 request.files["file"].save(source)
-            decode(source, track.mix)
+            with telemetry.stage("ffmpeg.decode"):
+                decode(source, track.mix)
         track.info["mix"] = describe_mix(track.mix)
     except ValueError as exc:
         folder.cleanup()
@@ -195,14 +206,20 @@ def check_demo(demo):
     print("Studio ready. Night Drive analysis complete.", flush=True)
 
 
-def main():
+def prepare():
     global startup
+    telemetry.configure()
+    with telemetry.stage("studio.prepare"):
+        tracks.update(prepare_tracks(SESSION_DIR, worker))
+    startup = worker.submit(check_demo, tracks["demo"])
+
+
+def main():
     port = studio_port()
     with own_session(SESSION_DIR), StudioServer("127.0.0.1", port, app) as server:
         print(f"Preparing Night Drive at http://127.0.0.1:{port} (first run downloads MVSep Mega).",
               flush=True)
-        tracks.update(prepare_tracks(SESSION_DIR, worker))
-        startup = worker.submit(check_demo, tracks["demo"])
+        prepare()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

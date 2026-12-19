@@ -17,7 +17,7 @@ def decode(source, destination):
         "-protocol_whitelist", "file", "-format_whitelist", "wav,mp3,flac,mov,mp4,m4a,3gp,3g2,mj2,aac,ogg,aiff,matroska,webm",
         "-i", str(source), "-map", "0:a:0",
         "-ac", "2", "-ar", str(SR), "-t", str(MAX_SECONDS + 1), str(destination)
-    ], capture_output=True, timeout=120)
+    ], capture_output=True, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if result.returncode or not destination.exists():
         raise ValueError("Could not read that song. Try a WAV, MP3, FLAC or M4A file.")
     duration = sf.info(destination).duration

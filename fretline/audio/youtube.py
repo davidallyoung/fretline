@@ -49,7 +49,8 @@ def fetch_audio(value, destination, seconds):
     ]
     try:
         result = subprocess.run(command, cwd=destination.parent, capture_output=True,
-                                encoding="utf-8", errors="replace", timeout=180)
+                                encoding="utf-8", errors="replace", timeout=180,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
         raise ValueError("YouTube timed out. Try again or load an audio file.") from None
     if result.returncode:

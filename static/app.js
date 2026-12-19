@@ -36,6 +36,7 @@ const model='mega', modelName='MVSep Mega';
 const unpitched=['drums','kick','snare','toms','hh','percussion','tambourine','congas','triangle'];
 const positions=['left','center','right'];
 let part='guitar',hasSaved=false;
+let diagnostics=false;
 const threshold=()=>Number($('filter').value);
 const detector=()=>$('detector').value;
 const positionChanges=new Map();
@@ -381,6 +382,7 @@ async function openSong(file,link,resume=false) {
       next=await api('/load','POST',form);
     } else {
       next=await api(resume?'/resume':'/demo');
+      diagnostics=next.diagnostics;
       $('device').textContent=next.device==='CUDA'?'GPU active':'CPU active';
     }
     const previous=track;
@@ -485,7 +487,11 @@ async function play() {
     }
     await context.resume();
     await audio.play();
-  } catch(e) { if(e.name!=='AbortError')notice('Playback failed. Reload the song and try again.') }
+  } catch(e) {
+    if(e.name==='AbortError')return;
+    notice('Playback failed. Reload the song and try again.');
+    if(diagnostics)api('/playback-error','POST').catch(()=>{});
+  }
 }
 function switchTo(kind,reset=false) {
   const position=reset?0:audio.currentTime;
