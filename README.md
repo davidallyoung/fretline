@@ -35,6 +35,10 @@ The analyzer looks for a pulse between 60 and 200 BPM and repeating accents in 3
 
 ## Check the transcription
 
+For a solo, try **Single line**. In that mode or on **Electric guitar**, Auto favors fretted notes around the middle of the neck for single attacks and keeps small pitch steps on the same string when practical. Chords still favor low frets and open strings. YouTube imports contain only audio, so the original fingering is uncertain.
+
+To match a visible hand position, click a fret and choose **Neck position from here**. For example, **Frets 7–10** favors that range from the selected attack group until the next change. Click a later fret and choose **Auto** to end the preference. Click a timestamp to jump back or × to remove a change. Fret numbers are relative to the capo. The search can reach outside a preferred range to keep notes playable. Changes reuse detections and stay with this stem, channel, tuning and capo until you switch songs or reload. **Export TXT** includes the resulting frets.
+
 Turn on **Show notes** above the tab to see each detected pitch and octave below the strings. Select a note or fret to seek to its attack and see all positions for that pitch in your tuning. For example, E4 in standard tuning with no capo can be played on the open first string or at fret 5 on the second string. The positions are for one note at a time. Check that the rest of the chord still fits.
 
 Dashed notes passed the note filter but have no assigned fret. You can still see them even when the whole part is out of range. **Tab** playback plays only the assigned frets. With **Show notes** on, **Export TXT** adds a time-ordered list of sounding notes, including unplaced ones, after the tab.

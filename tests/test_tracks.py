@@ -32,6 +32,33 @@ class TrackTests(unittest.TestCase):
         self.assertTrue((saved / "guitar.wav").exists())
         worker.submit.assert_called_once_with(restored["demo"].run, "tab", "both", standard, 0, part="keys")
 
+    def test_neck_changes_reuse_detection_and_reject_invalid_ranges(self):
+        song = Track("test-neck", Path("."))
+        tracks[song.key] = song
+        self.addCleanup(tracks.pop, song.key)
+        song.stems["electric-guitar"] = {}
+        song.ready()
+        client = app.test_client()
+
+        def request(positions):
+            return client.post("/run/test-neck", headers={"X-Fretline": "local"},
+                               json=dict(mode="tab", model="mega", part="electric-guitar",
+                                         positions=positions))
+
+        for invalid in (None, [1], [[0, True]], [[0, 22]], [[1, 5], [0, 8]], [[-1, 0]]):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(request(invalid).status_code, 400)
+        events = [dict(start=i, end=i + .2, pitch=64, confidence=.9) for i in range(3)]
+        with patch("fretline.tracks.detect", return_value=events) as detect, \
+                patch("fretline.web.app.worker.submit", side_effect=lambda f, *args: f(*args)):
+            self.assertEqual(request([]).status_code, 202)
+            changes = [[1, 0], [2, None]]
+            self.assertEqual(request(changes).status_code, 202)
+            detect.assert_called_once()
+        tab = client.get("/status/test-neck").json["tab"]
+        self.assertEqual(tab["settings"][-1], changes)
+        self.assertEqual([g["notes"][0]["fret"] for g in tab["groups"]], [9, 0, 9])
+
     def test_unplaced_notes_retain_filtered_pitches_and_individual_times(self):
         song = Track("test", Path("."))
         # E2 and F2 compete for the same string. The repeated E2 is a separate detection.

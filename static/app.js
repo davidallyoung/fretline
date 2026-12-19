@@ -38,7 +38,10 @@ const positions=['left','center','right'];
 let part='guitar',hasSaved=false;
 const threshold=()=>Number($('filter').value);
 const detector=()=>$('detector').value;
-const tabKey=()=>JSON.stringify([tuning,capo,channel(),part,threshold(),model,detector()]);
+const positionChanges=new Map();
+const positionKey=()=>JSON.stringify([tuning,capo,channel(),part]);
+const neckPositions=()=>positionChanges.get(positionKey())||[];
+const tabKey=()=>JSON.stringify([tuning,capo,channel(),part,threshold(),model,detector(),neckPositions()]);
 const tabs=new Map();
 const stems=()=>track?.versions?.[model];
 const stemUrl=key=>'/audio/'+track.id+'/'+model+'/'+key;
@@ -221,6 +224,7 @@ function clearTab(msg='Choose Generate tab to update the fingerings.') {
   tab=null;
   attacks=[];
   $('compare').hidden=true;
+  $('neck').hidden=true;
   $('noteGuide').hidden=true;
   $('rangeHint').hidden=true;
   reviewKey();
@@ -264,12 +268,13 @@ $('channel').onchange=()=>{
   clearTab('Generate a tab for the selected guitar channel.');
   switchTo('guitar');
 };
-$('detector').onchange=$('filter').onchange=()=>{
+function refreshTab(){
   if(!tab)return;
   clearTab();
   if(tabs.has(tabKey()))showTab(tabs.get(tabKey()));
   else task(()=>processTrack('tab'));
-};
+}
+$('detector').onchange=$('filter').onchange=refreshTab;
 $('guide').onclick=()=>$('help').showModal();
 settings();
 
@@ -291,7 +296,9 @@ async function task(fn) {
   } finally { busy=false; controls() }
 }
 async function processTrack(mode,initial=false) {
-  if(!initial) await api('/run/'+track.id,'POST',JSON.stringify({mode,tuning,capo,part,model,detector:detector(),channel:channel(),threshold:threshold()}));
+  if(!initial) await api('/run/'+track.id,'POST',JSON.stringify({
+    mode,tuning,capo,part,model,detector:detector(),channel:channel(),threshold:threshold(),positions:neckPositions()
+  }));
   let result;
   while(true) {
     result=await api('/status/'+track.id);
@@ -314,6 +321,7 @@ async function processTrack(mode,initial=false) {
     updateParts();
     selectPart(part,track.id!=='demo');
     if(initial && result.tab && JSON.stringify(result.tab.settings)===tabKey())showTab(result.tab);
+    else if(initial && track.id==='demo')await processTrack('tab');
   } else {
     showTab(result.tab);
   }
@@ -346,6 +354,7 @@ function updateSheet(){
   if(tab.below)$('rangeHint').textContent=tab.below+' below '+octaveName(Math.min(...tuning)+capo)+
     ' · Lowest detection '+octaveName(tab.lowest)+'. Check for octave errors before retuning.';
   $('compare').hidden=!attacks.length;
+  showNeck();
   $('listenTab').disabled=!tab.groups.length;
   $('noteGuide').hidden=!show;
   $('positions').textContent='Select a note to see where to play it.';
@@ -381,6 +390,7 @@ async function openSong(file,link,resume=false) {
     enableClick(false);
     setRhythm(next.mix.rhythm);
     tabs.clear();
+    positionChanges.clear();
     const restored=track.id==='current';
     $('filter').value=next.id==='demo'?'0':'0.5';
     $('detector').value='chords';
@@ -534,6 +544,41 @@ function animate(){
   sync();
   if(!audio.paused) frame=requestAnimationFrame(animate);
 }
+let changes=[];
+function setPosition(time,fret){
+  if(busy)return;
+  const next=changes.filter(([start])=>Math.abs(start-time)>=.0005);
+  if(fret!==undefined)next.push([time,fret]);
+  next.sort((a,b)=>a[0]-b[0]);
+  if(changes.length)tabs.delete(tabKey());
+  positionChanges.set(positionKey(),next);
+  refreshTab();
+}
+$('position').onchange=e=>{
+  // Treat a click on any note of a strum as a change for its entire shape.
+  const now=audio.currentTime;
+  const group=tab.groups.find(g=>g.notes.some(n=>Math.abs(n.start-now)<.0005));
+  setPosition(group?.time??now,e.target.value==='auto'?null:Number(e.target.value));
+};
+function showNeck(){
+  $('neck').hidden=!tab.groups.length;
+  changes=neckPositions();
+  const select=$('position');
+  select.replaceChildren(new Option('Auto','auto'));
+  for(let i=0;i<=tab.frets-capo-3;i++)select.add(new Option('Frets '+i+'–'+(i+3),i));
+  const list=$('changes');
+  list.textContent=changes.length?'':'Choose a fret range to guide this passage.';
+  for(const [time,fret] of changes){
+    const item=add(list,'span');
+    const stamp=time.toFixed(3)+'s';
+    const jump=add(item,'button','',stamp+' · '+(fret===null?'Auto':fret+'–'+(fret+3)));
+    jump.title='Go to position change';
+    jump.onclick=()=>seek(time);
+    const remove=add(item,'button','','×');
+    remove.ariaLabel='Remove position change at '+stamp;
+    remove.onclick=()=>setPosition(time);
+  }
+}
 function sync(){
   if(!track)return;
   const t=audio.currentTime;
@@ -541,6 +586,9 @@ function sync(){
   $('seek').value=t;
   drawWave($('wave'),bars,t/track.mix.duration);
   if(!cursor)return;
+  const active=changes.findLast(([time])=>time<=t+.0005);
+  const position=String(active?.[1]??'auto');
+  if($('position').value!==position)$('position').value=position;
   $('precise').textContent=clock(t)+'.'+String(Math.floor(t*100)%100).padStart(2,'0');
   const index=Math.min(renderedRows.length-1,Math.floor(t/rowSize));
   const row=renderedRows[index];
