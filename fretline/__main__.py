@@ -6,16 +6,18 @@ import urllib.error
 import urllib.request
 import webbrowser
 
-URL = "http://127.0.0.1:7861/"
+from fretline.web.server import studio_port
+
+URL = f"http://127.0.0.1:{studio_port()}/"
 
 
 def running():
     try:
         with urllib.request.urlopen(URL, timeout=1) as result:
             if b"<title>Fretline" not in result.read(1024):
-                raise RuntimeError("Port 7861 is already in use by another app.")
+                raise RuntimeError(f"{URL} is already in use by another app.")
             return True
-    except urllib.error.URLError:
+    except (urllib.error.URLError, TimeoutError):
         return False
 
 

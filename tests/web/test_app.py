@@ -1,5 +1,5 @@
 import unittest
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,6 +13,17 @@ from fretline.web.app import app
 
 
 class StudioTests(unittest.TestCase):
+    def test_readiness_waits_for_successful_demo(self):
+        client = app.test_client()
+        for error in (None, "Model unavailable"):
+            startup = Future()
+            with patch("fretline.web.app.startup", startup):
+                self.assertEqual(client.get("/ready").status_code, 503)
+                startup.set_result(error)
+                result = client.get("/ready")
+                self.assertEqual(result.status_code, 503 if error else 200)
+                self.assertEqual(result.json, {"error": error} if error else {"ready": True})
+
     def test_studio_and_static_assets(self):
         client = app.test_client()
         with client.get("/") as page:
