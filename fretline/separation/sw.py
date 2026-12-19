@@ -15,7 +15,7 @@ WEIGHTS = MODELS_DIR / "sw.ckpt"
 URL = ("https://huggingface.co/Blakus/bs_roformer_sw_6stem/resolve/"
        "main/BS-Rofo-SW-Fixed.ckpt")
 SHA256 = "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e"
-# Match the output order in BS-Rofo-SW-Fixed.yaml, not the Demucs order.
+# Match the output order in BS-Rofo-SW-Fixed.yaml.
 STEMS = ("bass", "drums", "other", "vocals", "guitar", "piano")
 WINDOW = 588800
 HOP = WINDOW // 2

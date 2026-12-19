@@ -26,10 +26,15 @@ window.AudioContext = class extends AudioContext {
     createMediaElementSource(audio) {
         return super.createMediaElementSource(audio).connect(this.music).connect(this.song);
     }
-    listen() {
-        this.song.gain.value = 0;
+    resetClicks() {
+        // The analyser retains a window of samples from the preceding passage.
+        this.since = this.currentTime;
         this.clicks = [];
         this.passages = [];
+    }
+    listen() {
+        this.song.gain.value = 0;
+        this.resetClicks();
         const samples = new Float32Array(this.output.fftSize);
         const rendered = new Float32Array(this.music.fftSize);
         this.timer = setInterval(() => {
@@ -39,6 +44,7 @@ window.AudioContext = class extends AudioContext {
                 const peak = Math.abs(samples[i]);
                 if (peak < .01) continue;
                 const time = start + i / this.sampleRate;
+                if (time < this.since) continue;
                 const last = this.clicks.at(-1);
                 if (!last || time > last.time + .1) this.clicks.push({time, peak});
                 else last.peak = Math.max(last.peak, peak);
@@ -84,9 +90,9 @@ def check_click_volume(page, output, regular_peak, accent_peak):
     slider.press("End")
     expect(page.locator("#clickPercent")).to_have_text("200%")
     page.locator(".rhythmRow").screenshot(path=output / "click-volume.png")
-    page.evaluate("probe.clicks = []")
+    page.evaluate("probe.resetClicks()")
     page.click("#play")
-    page.wait_for_function("probe.clicks.length >= 1")
+    page.wait_for_function("probe.clicks.length && probe.currentTime > probe.clicks[0].time + .045")
     slider.press("Home")
     expect(page.locator("#clickPercent")).to_have_text("0%")
     # Leave a full beat silent, then turn the click back up during playback.
@@ -109,7 +115,7 @@ def check_track_volume(page, output, regular_peak):
     track.press("Home")
     page.click("#restart")
     # Restore the full signal path. At zero track volume only clicks should reach the output.
-    page.evaluate("probe.song.gain.value = 1; probe.clicks = []")
+    page.evaluate("probe.song.gain.value = 1; probe.resetClicks()")
     page.click("#play")
     page.wait_for_function("document.querySelector('audio').currentTime > .55")
     page.click("#mute")
@@ -180,7 +186,7 @@ def check_metronome(page, output, mix):
     page.click("#rhythmForm button[type=submit]")
     expect(page.locator("#rhythm")).to_contain_text("150 BPM · 3/4")
     page.click("#restart")
-    page.evaluate("probe.clicks = []")
+    page.evaluate("probe.resetClicks()")
     toggle.click()
     page.click("#play")
     page.wait_for_function("document.querySelector('audio').currentTime > 1.33")
@@ -361,7 +367,7 @@ def exercise(pw, url, mix, output):
             page.click("#tabPlay")
             page.select_option("#tuning", label="E Standard")
             page.click('[data-part="back-vocal"]')
-            page.click('[data-model="demucs"]')
+            page.click('[data-model="sw"]')
             page.click('[data-part="lead"]')
             page.click("#generate")
             expect(page.locator("#export")).to_be_enabled(timeout=60000)
@@ -371,10 +377,19 @@ def exercise(pw, url, mix, output):
         expect(page.locator("#export")).to_be_enabled()
         expect(page.locator("#title")).to_have_text("Night Drive")
         expect(page.locator("#notice")).to_be_hidden()
+        expect(page.locator("#models button")).to_have_count(2)
+        expect(page.locator('[data-model="mega"]')).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("#stem")).to_have_attribute("href", "/audio/demo/mega/keys")
         check_opening(page)
         page.screenshot(path=output / "studio.png",full_page=True)
+        page.click("#guide")
+        expect(page.locator("#help")).to_contain_text("Copyright and responsible use")
+        page.locator("#help").screenshot(path=output / "guide.png")
+        page.keyboard.press("Escape")
         check_metronome(page, output, mix)
         page.click("#youtube")
+        expect(page.locator("#linkDialog")).to_contain_text("authorize the download")
+        page.locator("#linkDialog").screenshot(path=output / "import.png")
         page.fill("#link", "https://www.youtube.com/playlist?list=example")
         with page.expect_response(url + "/load") as rejected:
             page.click("#linkForm button[type=submit]")
@@ -407,6 +422,8 @@ def exercise(pw, url, mix, output):
         expect(page.locator("#rhythm")).to_contain_text("120 BPM · 4/4")
         expect(page.locator("#export")).to_be_disabled()
         expect(page.locator(".fret")).to_have_count(0)
+        expect(page.locator('[data-model="mega"]')).to_have_attribute("aria-pressed", "true")
+        page.click('[data-model="sw"]')
         page.click("#split")
         expect(page.locator("#generate")).to_be_enabled(timeout=180000)
         expect(page.locator("#notice")).to_be_hidden()

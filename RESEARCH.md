@@ -2,7 +2,7 @@
 
 **First experiment** — Pick a four-bar electric guitar part, separate the song with BS-RoFormer SW, and audition the stereo, left and right versions of the guitar stem. Select the clearest version and the guitar tuning. Compare a pitch-first transcription with Guitab E25 where standard tuning applies. Measure how many minutes it takes to correct the draft.
 
-This document records the initial research. The [running prototype](README.md) uses six-stem Demucs, Basic Pitch and a tuning-aware fingering solver. The BS-RoFormer and Guitab alternatives below have not been benchmarked in this workspace.
+This document records the initial research. [Fretline](README.md) now offers MVSep Mega and BS-RoFormer SW, pitch detection and a tuning-aware fingering solver. The alternatives below are research ideas.
 
 ## Electric guitar priorities
 
@@ -22,7 +22,7 @@ This document records the initial research. The [running prototype](README.md) u
 
 | Stage | First choice | When to change it |
 | --- | --- | --- |
-| Separate instruments | [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) with [BS-Roformer-SW.ckpt](https://github.com/nomadkaraoke/python-audio-separator/blob/main/audio_separator/models.json). Its [configuration](https://huggingface.co/lainlives/audio-separator-models-old/blob/4acce01b0b8101d21814952c4cae4136c4c6ad81/BS-Roformer-SW.yaml) lists guitar, bass, drums, vocals, piano and other. | Compare with [Demucs htdemucs_6s](https://github.com/facebookresearch/demucs#readme) if guitar notes leak into other stems or the guitar output contains unrelated instruments. The original Demucs repository is archived and describes six-source separation as experimental. |
+| Separate instruments | [audio-separator](https://github.com/nomadkaraoke/python-audio-separator) with [BS-Roformer-SW.ckpt](https://github.com/nomadkaraoke/python-audio-separator/blob/main/audio_separator/models.json). Its [configuration](https://huggingface.co/lainlives/audio-separator-models-old/blob/4acce01b0b8101d21814952c4cae4136c4c6ad81/BS-Roformer-SW.yaml) lists guitar, bass, drums, vocals, piano and other. | Compare the same passage with [MVSep Mega](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21) to check electric and acoustic guitar separately. |
 | Choose the part | Solo the guitar stem. Offer left, right and combined playback if the guitars are panned apart. Accept an existing stem to bypass separation. | If two guitars still overlap, try importing a lead or rhythm stem from [Moises](https://moises.ai/newsroom/product-announcements/new-guitar-separation-models/). This optional comparison involves uploading audio. |
 | Transcribe and export | [Guitab E25](https://github.com/DanieleMorotti/guitab) estimates strings and frets, follows the beat, and writes GP5. It targets solo steel-string fingerstyle guitar in standard tuning with optional capo. | For alternate tunings, non-guitar stems or fine control of fingering, use the note-based route below. Guitab's [weights](https://huggingface.co/danmor/guitab) are CC BY-NC-SA 4.0. Its code is MIT. Check each model's terms separately before distribution or commercial use. |
 | Review | Open GP5 in a tab editor. Loop the same bars of the stem and compare them with the score. | When repeated editing is the bottleneck, add a TypeScript interface with [alphaTab](https://alphatab.net/docs/introduction) for score rendering and playback. Implement editing and audio alignment in the app. |
@@ -58,7 +58,7 @@ Record a short riff, keep the guitar-only take, then mix in backing instruments.
 | --- | --- | --- | --- | --- | --- | --- |
 | Riff | Original guitar | E25 | | | | |
 | Riff | BS-RoFormer SW | E25 | | | | |
-| Riff | Demucs six-source | E25 | | | | |
+| Riff | MVSep Mega | E25 | | | | |
 
 The [Guitab results](https://github.com/DanieleMorotti/guitab#readme) illustrate why the distinction matters. On 25 clean direct-input electric guitar clips, E25 reports pitch F1 of 0.849 and string/fret F1 of 0.721. With clean and crunch amp processing, those scores drop to 0.788 and 0.652. The author did not test heavy distortion. These are project-reported results on guitar recordings, not predictions for separated commercial mixes.
 

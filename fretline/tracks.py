@@ -1,6 +1,5 @@
 """Manage per-track stems, note caches and analysis jobs."""
 from collections import Counter
-import json
 import logging
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,7 +8,7 @@ import torch
 
 from fretline.audio.demo import synthesize
 from fretline.audio.io import describe
-from fretline.separation.pipeline import MODELS, PARTS, separate
+from fretline.separation.pipeline import MODELS, separate
 from fretline.tablature.fingering import FRETS, assign
 from fretline.transcription import rhythm, tonality
 from fretline.transcription.detection import detect
@@ -42,7 +41,7 @@ class Track:
         self.status = {"stage": "Queued", "progress": 0}
 
     def directory(self, model):
-        return self.path if model == "demucs" else self.path / model
+        return self.path / model
 
     def part_path(self, part, model):
         return self.directory(model) / (part + ".wav")
@@ -85,7 +84,7 @@ class Track:
         tab["settings"] = [tuning, capo, channel, part, threshold, model, detector]
         return tab
 
-    def run(self, mode, channel, tuning, capo, part="guitar", threshold=0, model="sw", detector="chords"):
+    def run(self, mode, channel, tuning, capo, part="guitar", threshold=0, model="mega", detector="chords"):
         def update(stage, value):
             self.status = {"stage": stage, "progress": round(100 * value)}
 
@@ -97,7 +96,7 @@ class Track:
                 tab = self.make_tab(part, channel, tuning, capo, update, threshold, model, detector)
             self.status = dict(ready=True, versions=self.versions, tab=tab, warning=self.warning)
         except torch.cuda.OutOfMemoryError:
-            self.status = {"error": "GPU memory is full. Close other GPU apps or choose Demucs."}
+            self.status = {"error": "GPU memory is full. Close other GPU apps or try another separator."}
         except ValueError as exc:
             self.status = {"error": str(exc)}
         except Exception:
@@ -118,10 +117,6 @@ def prepare_tracks(cache, worker):
         current.info["mix"] = describe_mix(current.mix)
         for model in MODELS:
             current.collect(model)
-        for name in PARTS:
-            notes = saved / (name + ".json")
-            if notes.is_file() and name in current.versions.get("demucs", {}):
-                current.events["demucs", name, "both", "chords"] = json.loads(notes.read_text())
         tracks[current.key] = current
         current.status = dict(ready=True, versions=current.versions)
     folder = cache / "demo"
@@ -133,6 +128,7 @@ def prepare_tracks(cache, worker):
     demo.info["mix"] = describe_mix(demo.mix)
     for model in MODELS:
         demo.collect(model)
-    ready = "demucs" in demo.versions
-    worker.submit(demo.run, "tab" if ready else "demo", "both", standard, 0, model="demucs")
+    # Mega identifies the synthesized riff in Night Drive as keys.
+    ready = "keys" in demo.versions.get("mega", {})
+    worker.submit(demo.run, "tab" if ready else "demo", "both", standard, 0, part="keys")
     return tracks

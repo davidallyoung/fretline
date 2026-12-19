@@ -110,12 +110,14 @@ def cleanup(folder, attempt=0):
         retry.start()
 
 
-@app.get("/audio/<key>/<kind>", defaults={"model": "demucs"})
+@app.get("/audio/<key>/mix")
+def mix_audio(key):
+    return send_file(get_track(key).mix, mimetype="audio/wav", conditional=True)
+
+
 @app.get("/audio/<key>/<model>/<kind>")
 def audio(key, model, kind):
     track = get_track(key)
-    if kind == "mix":
-        return send_file(track.mix, mimetype="audio/wav", conditional=True)
     if kind not in track.versions.get(model, {}):
         abort(404)
     return send_file(track.part_path(kind, model), mimetype="audio/wav", conditional=True)
@@ -127,7 +129,7 @@ def run(key):
     data = request.get_json()
     if not isinstance(data, dict):
         abort(400)
-    model = data.get("model", "sw")
+    model = data.get("model", "mega")
     if not isinstance(model, str) or model not in MODELS:
         abort(400, "Choose a supported separator.")
     mode = data.get("mode")

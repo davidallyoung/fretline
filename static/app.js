@@ -32,10 +32,10 @@ let context, splitter, gains, cursor, rowSize, activeRow, renderedRows=[], hit=[
 const channel = ()=>$('channel').value;
 const names={guitar:'All guitars',lead:'Lead guitar',rhythm:'Rhythm guitar',left:'Left',center:'Center',right:'Right',
   'lead-vocal':'Lead vocals','back-vocal':'Backing vocals',hh:'Hi-hat',other:'Other'};
-const models={sw:'BS-RoFormer',mega:'MVSep Mega',demucs:'Demucs'};
+const models={mega:'MVSep Mega',sw:'BS-RoFormer'};
 const unpitched=['drums','kick','snare','toms','hh','percussion','tambourine','congas','triangle'];
 const extras=['lead','rhythm','left','center','right'];
-let model='sw',part='guitar',hasSaved=false;
+let model='mega',part='guitar',hasSaved=false;
 const threshold=()=>Number($('filter').value);
 const detector=()=>$('detector').value;
 const tabKey=()=>JSON.stringify([tuning,capo,channel(),part,threshold(),model,detector()]);
@@ -162,7 +162,7 @@ function updateParts(){
   const quiet=rest.filter(k=>stems()[k].level< -35);
   if(quiet.length){
     const details=add(list,'details','');
-    add(details,'summary','',quiet.length+' quieter estimates · possible bleed');
+    add(details,'summary','',quiet.length+' quieter estimate'+(quiet.length===1?'':'s')+' · possible bleed');
     const more=add(details,'div','stemGrid');
     for(const k of quiet)stemButton(more,k);
     details.open=quiet.includes(part);
@@ -327,8 +327,9 @@ async function processTrack(mode,initial=false) {
   track.versions=result.versions;
   if(result.warning)notice(result.warning);
   if(initial || mode==='split'){
-    if(initial)model=track.versions.mega?'mega':track.versions.sw?'sw':Object.keys(track.versions)[0]||'sw';
-    part=model==='mega'&&stems()?.['electric-guitar']?'electric-guitar':'guitar';
+    if(initial)model=track.versions.sw&&!track.versions.mega?'sw':'mega';
+    part=stems()?.['electric-guitar']?'electric-guitar':'guitar';
+    if(initial && track.id==='demo' && result.tab)part=result.tab.settings[3];
     chooseModel(model,track.id!=='demo');
     if(initial && result.tab && JSON.stringify(result.tab.settings)===tabKey())showTab(result.tab);
   } else {
@@ -402,7 +403,7 @@ async function openSong(file,link,resume=false) {
     $('filter').value=next.id==='demo'?'0':'0.5';
     $('detector').value='chords';
     hasSaved ||= restored;
-    part='guitar'; model='sw';
+    part='guitar'; model='mega';
     notice();
     $('channel').value='both';
     const isDemo=next.id==='demo';
