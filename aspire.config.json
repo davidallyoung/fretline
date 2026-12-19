@@ -1,0 +1,19 @@
+{
+  "appHost": {
+    "path": "apphost.mts",
+    "language": "typescript/nodejs"
+  },
+  "sdk": {
+    "version": "17.0.2"
+  },
+  "profiles": {
+    "http": {
+      "applicationUrl": "http://localhost:15262",
+      "environmentVariables": {
+        "ASPIRE_ALLOW_UNSECURED_TRANSPORT": "true",
+        "ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL": "http://localhost:21222",
+        "ASPIRE_RESOURCE_SERVICE_ENDPOINT_URL": "http://localhost:22171"
+      }
+    }
+  }
+}

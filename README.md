@@ -80,6 +80,20 @@ The Basic Pitch wheel supplies the ONNX model. The uv metadata override in `pypr
 
 Mega temporarily needs about 3.4 GB of disk space per three minutes of audio. Once Mega is cached, local files work offline. For YouTube imports, install Node.js on PATH (tested with Node 26). To update the downloader, run `uv lock --upgrade-package yt-dlp`, then repeat your sync command.
 
+## Run with Aspire
+
+Contributors can use the [Aspire CLI](https://aspire.dev/get-started/install-cli/) and Node.js with npm (tested with Aspire 17.0.2 and Node 26 on Windows). Complete the Python setup above first. From the repository root, run `npm ci` once and after changes to `package-lock.json`, then start the dashboard with
+
+```powershell
+aspire run
+```
+
+Open the private dashboard link printed by the CLI. The dashboard uses HTTP on localhost with a login token, so keep that link private. Find **studio** under **Overview** and check **Console logs**. The AppHost runs `uv run --no-sync python -m fretline.web.app` here, keeping your CPU or CUDA environment, model cache and session. The process can be running while its health check still fails. Wait for “Studio ready” in the logs and a healthy resource after Night Drive analysis, then open the studio URL. The first run can take several minutes while Mega downloads. If startup fails, check the logs for model download errors, disk space or missing dependencies and repeat the appropriate locked sync command if needed.
+
+Press Ctrl+C in the Aspire terminal to stop the studio and release its port. For a detached run use `aspire stop`. Closing the dashboard leaves the server running. **Fretline.cmd** still works independently without Aspire or npm.
+
+Only one server may use a checkout's `.session`. Stop any previous launcher first. If another app owns port 7861, set `$env:FRETLINE_PORT = '17861'` in PowerShell before starting Aspire or the standalone launcher. Both use the same setting and bind only to 127.0.0.1. Use `Remove-Item Env:FRETLINE_PORT` to restore the default in that shell.
+
 ## Project layout
 
 | Location | Responsibility |

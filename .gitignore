@@ -23,3 +23,6 @@ __pycache__/
 *.ckpt
 *.onnx
 *.safetensors
+node_modules/
+.aspire/
+dist/apphost/

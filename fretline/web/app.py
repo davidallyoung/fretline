@@ -14,11 +14,13 @@ from fretline.audio.io import MAX_SECONDS, decode
 from fretline.paths import ROOT, SESSION_DIR
 from fretline.tablature.fingering import FRETS
 from fretline.tracks import Track, describe_mix, prepare_tracks, standard
+from fretline.web.server import StudioServer, own_session, studio_port
 
 app = Flask(__name__, static_folder=ROOT / "static")
 app.config["MAX_CONTENT_LENGTH"] = 300 * 1024 * 1024
 worker = ThreadPoolExecutor(max_workers=1)
 tracks = {}
+startup = None
 
 
 def get_track(key):
@@ -176,10 +178,37 @@ def status(key):
     return get_track(key).status
 
 
+@app.get("/ready")
+def ready():
+    if startup is None or not startup.done():
+        return {"stage": "Preparing Night Drive"}, 503
+    if error := startup.result():
+        return {"error": error}, 503
+    return {"ready": True}
+
+
+def check_demo(demo):
+    # Queued immediately after demo analysis. Later tab requests don't affect startup.
+    if error := demo.status.get("error"):
+        app.logger.error("Night Drive preparation failed: %s", error)
+        return error
+    print("Studio ready. Night Drive analysis complete.", flush=True)
+
+
 def main():
-    SESSION_DIR.mkdir(exist_ok=True)
-    tracks.update(prepare_tracks(SESSION_DIR, worker))
-    app.run(host="127.0.0.1", port=7861, threaded=True)
+    global startup
+    port = studio_port()
+    with own_session(SESSION_DIR), StudioServer("127.0.0.1", port, app) as server:
+        print(f"Preparing Night Drive at http://127.0.0.1:{port} (first run downloads MVSep Mega).",
+              flush=True)
+        tracks.update(prepare_tracks(SESSION_DIR, worker))
+        startup = worker.submit(check_demo, tracks["demo"])
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            worker.shutdown()
 
 
 if __name__ == "__main__":
