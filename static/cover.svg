@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+<defs>
+<linearGradient id="sky" x2="0%" y2="100%"><stop stop-color="#fa4c29"/><stop offset=".69" stop-color="#ffc378"/></linearGradient>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".56" numOctaves="4" stitchTiles="stitch"/></filter>
+<path id="pine" d="M0 0l-2 9 1-1-3 7 2-1-4 8 3-2-5 9 4-2-6 9 9-2v6h2v-6l9 2-5-8 3 1-5-10 3 3-4-9 2 1-3-7 1 2Z"/>
+<g id="grove"><use href="#pine"/><use href="#pine" x="9" y="10"/><use href="#pine" x="19" y="4"/><use href="#pine" x="25" y="14"/><use href="#pine" x="34" y="7"/></g>
+</defs>
+<rect width="160" height="160" fill="url(#sky)"/><circle fill="#ffe7ac" cx="92" cy="62" r="36"/>
+<path fill="#c9482b" d="M0 64l42-13 26 19 12-4 21 15 45-37 14 1v115H0Z"/>
+<path fill="#692328" d="M0 46l19 13 8-1 24 22 27 10 23-5 33-19 26-3v97H0Z"/>
+<path fill="#2d1720" d="M0 76l40 17 36 9 32-7 52-20v85H0Z"/>
+<g fill="#12121a"><path d="M0 85l47 24 37 7 76-33v77H0Z"/><use href="#grove" transform="translate(4 33) scale(1.9)"/><use href="#grove" transform="translate(160 25) scale(-2 2)"/><use href="#grove" transform="translate(37 81) scale(.92)"/><use href="#grove" transform="translate(88 92) scale(.6)"/><use href="#grove" transform="translate(115 60) scale(1.25)"/></g>
+<path fill="#f56c39" d="M83 116c23 4-46 4-6 14s49 20 62 30H96c-4-14-70-28-30-36s18-6 17-8"/>
+<rect width="160" height="160" opacity=".17" filter="url(#grain)"/></svg>

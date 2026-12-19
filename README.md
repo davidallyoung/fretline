@@ -1,0 +1,57 @@
+# Fretline
+
+A local Windows studio for separating instruments, comparing their audio and generating six-string guitar tabs. Start with [Fresh installation](#fresh-installation). After setup, double-click **Fretline.cmd** to open [the studio](http://127.0.0.1:7861/). The launcher reuses the server when it's running. A new server needs its terminal to stay open. Press Ctrl+C there to stop it.
+
+## Try a track
+
+1. A fresh installation opens **Night Drive**, a generated 16-second demo. Wait for its first analysis to finish, then click a fret to seek. Use the speed menu to slow down playback.
+2. Choose **YouTube**, paste a single video URL and click **Import audio**. Alternatively, choose **Load song** or drop an MP3, WAV, FLAC or M4A into the page. The limits are 300 MB and ten minutes.
+3. Choose a separator and click **Separate tracks**. Switch between models marked ✓ without rerunning them. Select an instrument to solo it. Each row displays its waveform scaled to its own peak and average level in dBFS. **Full mix** switches playback for comparison without changing the selected tab source. Use the WAV link to save both channels. Tabs are generated only on request for your song.
+4. Choose the open strings from low to high. The **Hot Mulligan** preset is C#2 G#2 B2 F#3 B3 Eb4. Each string pitch is editable. Set a capo if needed.
+5. Choose **Single line** for an isolated melody or **Chords** for simultaneous pitches. Left, Right and Lead start in Single line. Choose **Generate tab**. The tab reads high to low with fret numbers relative to the capo. Time markers are in seconds. A new tuning reuses the notes for the selected channel. Export TXT before changing songs or leaving the page. The export uses one column per attack group with timestamps by block.
+6. If you still see stray notes, try **Balanced** (confidence ≥ 0.5) or **Strong only** (≥ 0.6). The filter can also hide quiet notes. Switch back to **All detections** for the original note candidates.
+
+## Check the transcription
+
+The estimated key comes from the full mix and stays fixed across stems, tuning changes and capo placements. **Key guide** lets you compare against another major or natural minor scale or turn the check off. The percentage counts displayed notes in that scale, including repeats. Gold underlines identify outside notes. The guide never shifts or discards pitches. Bends, passing notes, blues inflections and modulations can all fall outside the scale. Even 100% can hide the wrong rhythm, octave or melody.
+
+Click a fret to seek to its detected attack. Switch **Stem**, **Tab** and **Mix** to compare at the same position. Tab synthesizes each sounding pitch from the displayed string, fret and capo. It approximates sustain, cuts off a string on its next attack and represents bends as steps. Follow uses the audio clock. The tab displays individual attack times even when a strum shares a column in the text export.
+
+If notes fall below your lowest string, check the stem for octave errors and leakage before trying a lower tuning. For example, Drop C makes C2 and D2 playable. A playable arrangement does not establish the recording's original tuning.
+
+## How it works
+
+- YouTube import uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) with [Node.js](https://github.com/yt-dlp/yt-dlp/wiki/EJS) on PATH. Use public recordings you have permission to import. Regular, shortened, YouTube Music and Shorts links work. Playlist and timestamp parameters are ignored. Live streams and sign-in requests are unsupported. If a video is unavailable, use a local file. The import contacts YouTube, downloads audio into temporary storage, then uses the same local pipeline as uploads.
+
+- FFmpeg via imageio-ffmpeg decodes to 44.1 kHz stereo WAV. New imports start with BS-RoFormer. Compare the same passage on the other models if an instrument is missing or another part leaks in.
+- [BS-RoFormer SW](https://huggingface.co/Blakus/bs_roformer_sw_6stem) estimates six broad groups. The local implementation uses overlapping windows and a single gain for all six 24-bit WAVs to avoid clipping. [Demucs](https://github.com/facebookresearch/demucs) htdemucs_6s is the original six-group baseline.
+- [MVSep Mega](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21) checks 53 categories. It runs the encoder once per window and decodes up to four masks at a time. Use **Electric guitar** and **Acoustic guitar** for distinct estimates, or **Left**, **Center** and **Right** for the position within electric guitar. Other outputs can include lead and backing vocals, kick, snare, keyboards and strings. Estimates below both a song-wide power threshold and a short-term power threshold are omitted. Some outputs are quiet leakage or redundant, such as the same note in guitar and electric guitar. Do not sum the 53 categories to reconstruct a mix. Individual peaks above 0.98 are attenuated independently to prevent clipping.
+- For new songs, each engine runs on the original mix. Switching models keeps their results separate. A matching part is selected whenever available. The two six-group methods also run these extra guitar analyses.
+- The [Dry Paint Dealer Undr lead/rhythm checkpoint](https://huggingface.co/listra92/MyModels/tree/main/misc) runs via [Mel-Band RoFormer](https://github.com/lucidrains/BS-RoFormer) on the guitar stem. The model estimates lead and the residual becomes rhythm. Three-second windows overlap by half and are crossfaded. The first run downloads about 321 MiB of additional weights, verified against a pinned checksum. If unavailable, the stereo position estimates and combined guitar are still usable.
+- A separate frequency analysis weights each sound by channel level and phase. Left, center and right are alternative estimates from all guitars, not extra players to add to lead and rhythm. Mono recordings and positions without meaningful energy may yield fewer choices.
+- Chords uses [Spotify Basic Pitch](https://github.com/spotify/basic-pitch) on CPU with overlapping ONNX windows. Single line combines the bundled torchcrepe full model with harmonic evidence every 10 ms. A sequence search balances changes of pitch against sustained notes and silence. The detector can jump between guitarists when both are loud. Events are cached separately for each detector, model, stem and channel.
+- The key estimator aggregates spectral peaks into twelve pitch classes, normalizes each time slice and compares the full recording with major and minor profiles in each key. A close second is displayed for tentative estimates. Weak or ambiguous evidence may produce no estimate.
+- A beam search groups near-simultaneous attacks and selects positions up to physical fret 24. It penalizes large stretches, hand movement and interrupted sustained notes. It reports notes it cannot place. Equivalent fingerings may differ from the player's actual positions.
+- The score is a draft. Listen for missed attacks, extra notes, bends and overlapping parts. There is no guarantee of recovering individual studio takes. There is no technique labeling, beat quantization or in-app note editor yet. The text export can be edited externally.
+- If a local saved song exists in `.session/current`, Fretline loads it on startup. Saved audio, separated stems and model weights are excluded from Git. New imports remain temporary.
+- Audio is processed locally. Downloaded model weights live under `.models`. The server keeps decoded audio in `.session` while you work. Loading another song releases the previous track. Temporary files can remain after a forced shutdown. Closing a browser tab does not shut down the server. This is a single-user local development server.
+
+## Fresh installation
+
+Tested on Windows with Python 3.12, uv and an NVIDIA RTX 3080 Ti. Run from this folder in PowerShell. The PyTorch wheels require several GB of disk space. Use the CPU wheel index in place of cu128 on a CPU-only machine.
+
+```powershell
+uv venv --python 3.12 .venv
+uv pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu128 --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match
+uv pip install -r requirements.txt
+uv pip install --no-deps basic-pitch==0.4.0
+.\Fretline.cmd
+```
+
+Only the ONNX asset is used from the Basic Pitch wheel. The Python interface and its TensorFlow dependencies are intentionally omitted. First use downloads the selected model weights (about 699 MB for BS-RoFormer SW and 1.37 GB for Mega) and caches them. The demo uses Demucs. Once models are cached, local files work offline. Mega temporarily needs about 3.4 GB of disk space per three minutes of audio. Use a CUDA GPU for practical processing times. For YouTube imports, install a current Node.js runtime on PATH (tested with Node 26). To update the downloader, run `uv pip install --upgrade "yt-dlp[default]"`.
+
+## Checks
+
+Run `.\.venv\Scripts\python.exe -m unittest discover -v` from this folder. To run the optional browser test with Chrome installed, start the server, install Playwright with `uv pip install playwright`, then run `.\.venv\Scripts\python.exe smoke.py`. It submits the generated demo as a fresh upload and checks playback, separation, alternate tuning, capo, channel selection and export. Screenshots go under `.session`.
+
+For the initial experiments and alternative model choices see [RESEARCH.md](RESEARCH.md).

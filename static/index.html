@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fretline · Guitar Tab Studio</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="/static/pick.svg">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><img src="/static/pick.svg" alt="">Fretline</div>
+  <span class="device"><i></i><span id="device">Local audio</span></span>
+  <button id="guide" class="plain"><span data-icon="help"></span>Guide</button>
+</div></header>
+<main class="wrap">
+  <div class="heading"><h1>Stem studio</h1>
+    <input type="file" hidden id="file" accept=".mp3,.flac,.wav,.m4a,.aiff,.ogg,.aac,audio/*">
+    <div class="imports">
+      <button class="secondary" id="youtube" aria-haspopup="dialog"><svg viewBox="0 0 24 18" aria-hidden="true"><rect width="24" height="18" rx="5" fill="#ff5045"/><path d="M10 5v8l6-4Z" fill="white"/></svg>YouTube</button>
+      <button class="primary" id="load"><span data-icon="upload"></span>Load song</button>
+    </div>
+  </div>
+  <div id="notice" role="status" hidden></div>
+  <div class="workspace">
+    <section class="player">
+      <div class="song">
+        <img src="/static/cover.svg" alt="" class="cover">
+        <div class="songinfo"><div class="title"><h2 id="title">Night Drive</h2><span id="demo">Demo</span></div>
+        <div id="meta">WAV &nbsp; · &nbsp; Stereo &nbsp; · &nbsp; 44.1 kHz</div>
+        <div id="keyEstimate"></div></div>
+        <div id="sources"><button id="mix" aria-pressed="true">Full mix</button><button id="guitar" aria-pressed="false"><span data-icon="guitar"></span><span id="soloLabel">Solo</span></button></div>
+
+      </div>
+      <div class="wavebox"><canvas id="wave" aria-hidden="true"></canvas>
+        <input type="range" id="seek" min="0" max="16" step=".01" value="0" aria-label="Seek audio">
+        <div id="ticks"></div>
+      </div>
+      <div class="controls">
+        <button class="plain" aria-label="Restart" title="Restart" id="restart"><span data-icon="restart"></span></button>
+        <button id="play" aria-label="Play" class="circle primary"><span data-icon="play"></span></button>
+        <div id="timer"><b id="now">0:00</b> &nbsp;/&nbsp; <span id="length">0:16</span></div>
+        <select id="rate" aria-label="Playback speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option selected value="1">1×</option><option value="1.25">1.25×</option></select>
+        <button class="plain" id="mute" aria-label="Mute"><span data-icon="volume"></span></button>
+        <input id="volume" type="range" value=".8" min="0" max="1" step=".01" aria-label="Volume">
+      </div>
+      <audio id="audio" preload="auto"></audio>
+    </section>
+    <section class="separation">
+      <h2><span data-icon="layers"></span>Stem separation</h2>
+      <div id="models" role="group" aria-label="Separation model">
+        <button data-model="sw"><b>BS-RoFormer</b><small>6 main stems</small></button>
+        <button data-model="mega"><b>MVSep Mega</b><small>53 categories</small></button>
+        <button data-model="demucs"><b>Demucs</b><small>6 main stems</small></button>
+      </div>
+      <button id="split" class="primary"><span data-icon="layers"></span>Separate tracks</button>
+      <div id="ready">Choose a model to separate this song.</div>
+    </section>
+  </div>
+  <section id="parts" hidden aria-label="Separated tracks">
+    <div class="partRow"><h2>Stems</h2><span id="summary"></span>
+      <a id="stem" hidden download="guitar.wav"><span data-icon="download"></span><span>Download WAV</span></a>
+    </div>
+    <div id="partHint"></div>
+    <div id="partButtons"></div>
+  </section>
+  <section class="settings">
+
+      <h2><span data-icon="sliders"></span>Tab settings</h2>
+      <div class="config">
+        <label>Tuning<select id="tuning"></select></label>
+        <div><label for="capo">Capo</label><div class="stepper"><button aria-label="Lower capo" id="minus">−</button><output id="capo">0</output><button aria-label="Raise capo" id="plus">+</button></div></div>
+      </div>
+      <div id="strings"></div>
+      <div class="channel" id="channelRow" hidden><label for="channel">Track channel</label><select id="channel"><option value="both">Stereo</option><option value="0">Left</option><option value="1">Right</option></select></div>
+      <div class="channel" id="filterRow"><label for="filter">Note filter</label><select id="filter"><option value="0">All detections</option><option value="0.5">Balanced</option><option value="0.6">Strong only</option></select></div>
+      <div class="channel"><label for="detector">Notes</label><select id="detector"><option value="chords">Chords</option><option value="melody">Single line</option></select></div>
+      <button id="generate" class="primary"><span data-icon="spark"></span>Generate tab</button>
+    </section>
+  <section class="sheet">
+    <div class="sheethead"><h2><span data-icon="tab"></span>Tablature</h2><span id="count"></span>
+      <label class="follow">Follow <input type="checkbox" id="follow" checked></label>
+      <button class="secondary" id="export" disabled><span data-icon="download"></span>Export TXT</button>
+    </div>
+    <div class="review">
+      <label class="channel">Key guide <select id="keyGuide"><option value="auto">Auto</option><option value="off">Off</option></select></label>
+      <span id="agreement"></span>
+      <div id="compare" hidden>
+        <button id="tabPlay" class="circle primary" aria-label="Play"><span data-icon="play"></span></button>
+        <span id="precise"></span>
+        <div id="audition" role="group" aria-label="Compare playback">
+          <button id="listenMix">Mix</button><button id="listenStem">Stem</button><button id="listenTab" title="Play synthesized pitches from these frets">Tab</button>
+        </div>
+      </div>
+      <div id="rangeHint" hidden></div>
+    </div>
+    <div id="empty">Loading demo…</div>
+    <div id="tabs"></div>
+  </section>
+  <footer><span id="foot">Audio stays on this computer</span>
+    <button class="plain" id="reset" hidden>Open demo</button>
+    <button class="plain" id="saved" hidden>Open saved song</button>
+  </footer>
+</main>
+<dialog id="linkDialog" aria-labelledby="linkHeading">
+  <form id="linkForm">
+    <h2 id="linkHeading">Import from YouTube</h2>
+    <p>Choose one public video up to 10 minutes long. Only import audio you have permission to use.</p>
+    <label for="link">Video link</label>
+    <input type="text" inputmode="url" id="link" placeholder="https://www.youtube.com/watch?v=…" required maxlength="4096" autocomplete="off" spellcheck="false" autofocus>
+    <div class="imports">
+      <button type="button" class="secondary" id="cancel">Cancel</button>
+      <button type="submit" class="primary">Import audio</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="help">
+  <form method="dialog"><button aria-label="Close" class="plain">×</button></form>
+  <h2>Using Fretline</h2>
+  <p>Load or drop a song, or choose <b>YouTube</b> and paste a video link. Then choose <b>Separate tracks</b>. MP3, WAV, FLAC and M4A are supported up to 10 minutes and 300 MB. YouTube imports use the internet. Audio processing stays on this computer.</p>
+  <p>BS-RoFormer and Demucs separate six main groups. MVSep Mega looks for 53 categories, including instrument families and their individual members. Faint outputs can be leakage. A label doesn’t confirm that an instrument is present.</p>
+  <p>Choose a stem to solo it. Pick another ready model to compare at the same position. Full mix changes playback only. The WAV link downloads both channels of the selected stem. The numbers show average level in dBFS. Each small waveform is scaled to show its shape.</p>
+  <p>Left, Center and Right isolate stereo positions in electric guitar for Mega, or all guitars for the six-stem models. Lead and Rhythm are additional estimates from the combined guitar. These outputs overlap.</p>
+  <p>If notes from another part still appear, try the Balanced or Strong only filter. This removes less confident detections and can also drop quiet notes.</p>
+  <p><b>Single line</b> follows one dominant pitch at a time. Try Left and Right separately for riffs. Use <b>Chords</b> for strumming or multiple notes at once.</p>
+  <p><b>Key guide</b> estimates a major or minor key from the full mix. The percentage counts displayed pitches in that scale, including repeats. Gold underlines flag exceptions for review. Passing tones, bends and key changes can be intentional. A high percentage can still hide wrong octaves or timing. Changing the guide leaves the notes intact.</p>
+  <p>Switch between <b>Mix</b>, <b>Stem</b> and <b>Tab</b> at the same time position. Tab plays a simple synthesized tone for each displayed note. It approximates sustain and plays bends as separate pitches.</p>
+  <p>Choose a tuning or click any string to change its open pitch. Strings run low to high in settings and high to low in the tab. Fret numbers are relative to the capo.</p>
+  <p>Choose <b>Generate tab</b>, then click the tab to seek or press Space to play. Time markers are in seconds. Export a text copy to edit. Expect corrections for bends, distortion and overlapping guitars.</p>
+  <p>Night Drive is a generated demo with a preprocessed guitar stem. Your own tracks start with the full mix.</p>
+</dialog>
+</body></html>
