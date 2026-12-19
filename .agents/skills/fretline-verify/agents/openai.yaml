@@ -1,0 +1,4 @@
+interface:
+  display_name: "Verify Fretline Before Commit"
+  short_description: "Exercise the real Fretline app before committing"
+  default_prompt: "Use $fretline-verify to verify the pending change in Fretline before committing."
