@@ -204,7 +204,10 @@ def exercise(pw, url, mix, output):
         expect(page.locator("#generate")).to_be_disabled()
         page.click('[data-part="guitar"]')
         check_wav(page, mix)
-        page.select_option("#tuning", label="Hot Mulligan")
+        print("Tuning choices", ascii(page.locator("#tuning option").all_text_contents()))
+        page.select_option("#tuning", label="Custom")
+        for index, pitch in enumerate([37, 44, 47, 54, 59, 63]):
+            page.locator("#strings select").nth(index).select_option(str(pitch))
         page.click("#generate")
         expect(page.locator("#export")).to_be_enabled()
         print("Retuned",page.inner_text("#count"))
@@ -217,12 +220,33 @@ def exercise(pw, url, mix, output):
         with page.expect_download() as dl:
             page.click("#export")
         dl.value.save_as(output / "tab.txt")
-        check_export(page, (output / "tab.txt").read_text(encoding="utf-8"))
+        text = (output / "tab.txt").read_text(encoding="utf-8")
+        check_export(page, text)
         check_playback(page)
         page.screenshot(path=output / "tab.png", full_page=True)
+        assert "Sounding notes" not in text
+        frets = page.locator(".fret")
+        labels = frets.evaluate_all("els=>els.map(el=>el.title.split(' ')[0])")
+        page.check("#showNotes")
+        assert page.locator(".pitch:not(.unplaced)").all_text_contents() == labels
+        first = page.locator(".pitch:not(.unplaced)").first
+        first.click()
+        expect(page.locator("#positions")).to_contain_text(labels[0] + " at ")
+        expect(page.locator("#positions")).to_contain_text("(tab)")
+        expect(page.locator(".pitch.hit").first).to_be_visible()
+        page.locator(".sheet").screenshot(path=output / "notes.png")
+        with page.expect_download() as dl:
+            page.click("#export")
+        dl.value.save_as(output / "notes.txt")
+        annotated = (output / "notes.txt").read_text(encoding="utf-8")
+        rows = annotated.split("Sounding notes")[1].splitlines()[2:]
+        assert [row.split()[1] for row in rows] == page.locator(".pitch").all_text_contents()
         page.set_viewport_size({"width":390,"height":844})
         page.screenshot(path=output / "mobile.png",full_page=True)
         assert page.evaluate("document.body.scrollWidth<=innerWidth")
+        page.uncheck("#showNotes")
+        assert not page.locator(".pitch").count()
+        assert frets.count() == len(labels)
         page.select_option("#tuning", label="E Standard")
         page.click("#minus")
         page.click("#reset")

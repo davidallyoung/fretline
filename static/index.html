@@ -79,6 +79,7 @@
     </section>
   <section class="sheet">
     <div class="sheethead"><h2><span data-icon="tab"></span>Tablature</h2><span id="count"></span>
+      <label class="follow">Show notes <input type="checkbox" id="showNotes"></label>
       <label class="follow">Follow <input type="checkbox" id="follow" checked></label>
       <button class="secondary" id="export" disabled><span data-icon="download"></span>Export TXT</button>
     </div>
@@ -93,6 +94,10 @@
         </div>
       </div>
       <div id="rangeHint" hidden></div>
+    </div>
+    <div id="noteGuide" hidden>
+      <span id="positions" aria-live="polite"></span>
+      <span id="unplacedHint" hidden>Dashed notes have no assigned fret.</span>
     </div>
     <div id="empty">Loading demo…</div>
     <div id="tabs"></div>
@@ -123,6 +128,7 @@
   <p>Left, Center and Right isolate stereo positions in electric guitar for Mega, or all guitars for the six-stem models. Lead and Rhythm are additional estimates from the combined guitar. These outputs overlap.</p>
   <p>If notes from another part still appear, try the Balanced or Strong only filter. This removes less confident detections and can also drop quiet notes.</p>
   <p><b>Single line</b> follows one dominant pitch at a time. Try Left and Right separately for riffs. Use <b>Chords</b> for strumming or multiple notes at once.</p>
+  <p>Turn on <b>Show notes</b> to see sounding pitches and octaves below the tab. Click a note to seek and see where you can play it in this tuning. String 1 is the top line. Dashed notes passed the filter but have no assigned fret. They appear in the note list in <b>Export TXT</b> and are silent in Tab playback.</p>
   <p><b>Key guide</b> estimates a major or minor key from the full mix. The percentage counts displayed pitches in that scale, including repeats. Gold underlines flag exceptions for review. Passing tones, bends and key changes can be intentional. A high percentage can still hide wrong octaves or timing. Changing the guide leaves the notes intact.</p>
   <p>Switch between <b>Mix</b>, <b>Stem</b> and <b>Tab</b> at the same time position. Tab plays a simple synthesized tone for each displayed note. It approximates sustain and plays bends as separate pitches.</p>
   <p>Choose a tuning or click any string to change its open pitch. Strings run low to high in settings and high to low in the tab. Fret numbers are relative to the capo.</p>

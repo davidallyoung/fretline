@@ -1,6 +1,6 @@
 import {keyName, octaveName, pitchName} from './music.js';
 
-export function tabText({title,tuning,capo,groups,key,agreement}){
+export function tabText({title,tuning,capo,groups,key,agreement,notes}){
   const lines=[title,'Tuning (low to high) '+tuning.map(octaveName).join(' '),'Capo '+capo+' · Frets relative to capo','Time in seconds · Columns follow attacks, spacing is approximate',''];
   if(key!==null)lines.splice(3,0,'Key guide '+keyName(key)+' · '+agreement);
   for(let i=0;i<groups.length;i+=16){
@@ -13,6 +13,13 @@ export function tabText({title,tuning,capo,groups,key,agreement}){
       }).join('')+'|');
     }
     lines.push('');
+  }
+  if(notes){
+    lines.push('Sounding notes · String 1 is the top tab line','Time (s)  Note  Position');
+    for(const n of notes){
+      const position=n.string?'String '+n.string+', fret '+n.fret:'Unplaced';
+      lines.push(n.start.toFixed(3).padEnd(10)+octaveName(n.pitch).padEnd(6)+position);
+    }
   }
   return lines.join('\r\n');
 }

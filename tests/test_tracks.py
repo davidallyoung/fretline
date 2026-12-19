@@ -12,6 +12,30 @@ from fretline.web.app import app, tracks
 
 
 class TrackTests(unittest.TestCase):
+    def test_unplaced_notes_retain_filtered_pitches_and_individual_times(self):
+        song = Track("test", Path("."))
+        # E2 and F2 compete for the same string. The repeated E2 is a separate detection.
+        song.events["sw", "guitar", "both", "chords"] = [
+            dict(pitch=40, start=.1, end=.5, confidence=.95),
+            dict(pitch=41, start=.11, end=.6, confidence=.8),
+            dict(pitch=40, start=.12, end=.4, confidence=.7),
+            dict(pitch=36, start=.8, end=1., confidence=.5),
+            dict(pitch=64, start=.9, end=1., confidence=.4),
+        ]
+
+        def generate(capo):
+            return song.make_tab("guitar", "both", standard, capo, lambda *args: None, .5, "sw")
+
+        tab = generate(0)
+        self.assertEqual(tab["unplaced"], [
+            dict(pitch=41, start=.11, end=.6),
+            dict(pitch=40, start=.12, end=.4),
+            dict(pitch=36, start=.8, end=1.),
+        ])
+        raised = generate(2)
+        self.assertFalse(raised["groups"])
+        self.assertEqual([n["pitch"] for n in raised["unplaced"]], [40, 41, 40, 36])
+
     def test_model_specific_audio_and_notes(self):
         with tempfile.TemporaryDirectory() as tmp:
             song = Track("test-stems", Path(tmp))

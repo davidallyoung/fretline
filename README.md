@@ -7,11 +7,15 @@ A local Windows studio for separating instruments, comparing their audio and gen
 1. A fresh installation opens **Night Drive**, a generated 16-second demo. Wait for its first analysis to finish, then click a fret to seek. Use the speed menu to slow down playback.
 2. Choose **YouTube**, paste a single video URL and click **Import audio**. Alternatively, choose **Load song** or drop an MP3, WAV, FLAC or M4A into the page. The limits are 300 MB and ten minutes.
 3. Choose a separator and click **Separate tracks**. Switch between models marked ✓ without rerunning them. Select an instrument to solo it. Each row displays its waveform scaled to its own peak and average level in dBFS. **Full mix** switches playback for comparison without changing the selected tab source. Use the WAV link to save both channels. Tabs are generated only on request for your song.
-4. Choose the open strings from low to high. The **Hot Mulligan** preset is C#2 G#2 B2 F#3 B3 Eb4. Each string pitch is editable. Set a capo if needed.
+4. Choose a tuning preset or select **Custom** to set the open strings from low to high. Set a capo if needed.
 5. Choose **Single line** for an isolated melody or **Chords** for simultaneous pitches. Left, Right and Lead start in Single line. Choose **Generate tab**. The tab reads high to low with fret numbers relative to the capo. Time markers are in seconds. A new tuning reuses the notes for the selected channel. Export TXT before changing songs or leaving the page. The export uses one column per attack group with timestamps by block.
 6. If you still see stray notes, try **Balanced** (confidence ≥ 0.5) or **Strong only** (≥ 0.6). The filter can also hide quiet notes. Switch back to **All detections** for the original note candidates.
 
 ## Check the transcription
+
+Turn on **Show notes** above the tab to see each detected pitch and octave below the strings. Select a note or fret to seek to its attack and see all positions for that pitch in your tuning. For example, E4 in standard tuning with no capo can be played on the open first string or at fret 5 on the second string. The positions are for one note at a time. Check that the rest of the chord still fits.
+
+Dashed notes passed the note filter but have no assigned fret. You can still see them even when the whole part is out of range. **Tab** playback plays only the assigned frets. With **Show notes** on, **Export TXT** adds a time-ordered list of sounding notes, including unplaced ones, after the tab.
 
 The estimated key comes from the full mix and stays fixed across stems, tuning changes and capo placements. **Key guide** lets you compare against another major or natural minor scale or turn the check off. The percentage counts displayed notes in that scale, including repeats. Gold underlines identify outside notes. The guide never shifts or discards pitches. Bends, passing notes, blues inflections and modulations can all fall outside the scale. Even 100% can hide the wrong rhythm, octave or melody.
 

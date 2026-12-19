@@ -41,6 +41,8 @@ const stems=()=>track?.versions?.[model];
 const stemUrl=key=>'/audio/'+track.id+'/'+model+'/'+key;
 
 const keyGuide=$('keyGuide');
+const showNotes=$('showNotes');
+let attacks=[];
 for(let id=0;id<24;id++)keyGuide.add(new Option(keyName(id),id));
 function setKeyEstimate(info){
   keyGuide.value='auto';
@@ -53,10 +55,9 @@ function referenceKey(){
   return keyGuide.value==='auto'?track?.mix.tonality?.key??null:Number(keyGuide.value);
 }
 function reviewKey(){
-  const notes=tab?.groups.flatMap(group=>group.notes) || [];
   const key=referenceKey();
-  const outside=notes.filter(n=>!inScale(n.pitch,key)).length;
-  $('agreement').textContent=key===null||!notes.length?'':Math.round(100*(1-outside/notes.length))+
+  const outside=attacks.filter(n=>!inScale(n.pitch,key)).length;
+  $('agreement').textContent=key===null||!attacks.length?'':Math.round(100*(1-outside/attacks.length))+
     '% in scale · '+outside+' outside'+(outside?' (underlined)':'');
   $('agreement').title='Counts displayed notes including repeats. Scale membership cannot verify timing or octave.';
 }
@@ -64,6 +65,7 @@ keyGuide.onchange=()=>{
   reviewKey();
   if(tab)renderTab();
 };
+showNotes.onchange=()=>{if(tab)updateSheet()};
 
 function stemButton(parent,key){
   const label=names[key] ||= key.replace(/[-_]/g,' ').replace(/^./,s=>s.toUpperCase());
@@ -168,12 +170,14 @@ function controls() {
   $('minus').disabled=busy || capo===0;
   $('plus').disabled=busy || capo===12;
   $('generate').disabled=busy || !isolated || unpitched.includes(part);
-  $('export').disabled=!tab?.groups.length;
+  $('export').disabled=!attacks.length;
 }
 function clearTab(msg='Choose Generate tab to update the fingerings.') {
   releasePreview();
   tab=null;
+  attacks=[];
   $('compare').hidden=true;
+  $('noteGuide').hidden=true;
   $('rangeHint').hidden=true;
   reviewKey();
   $('empty').textContent=msg;
@@ -264,23 +268,42 @@ async function processTrack(mode,initial=false) {
   }
 }
 function showTab(result){
-    releasePreview();
-    tab=result;
-    tabs.set(tabKey(),tab);
-    if(!tab.groups.length) {
-      clearTab(tab.dropped?'No detected notes fit this tuning. Try a lower tuning or capo.':'No clear notes found. Try a lighter note filter or another track.');
-      return;
-    }
-    $('empty').hidden=true;
-    $('rangeHint').hidden=!tab.below;
-    if(tab.below)$('rangeHint').textContent=tab.below+' omitted below '+octaveName(Math.min(...tuning)+capo)+
-      ' · Lowest detection '+octaveName(tab.lowest)+'. Check for octave errors before retuning.';
-    $('compare').hidden=false;
-    reviewKey();
-    const count=tab.groups.reduce((sum,g)=>sum+g.notes.length,0);
-    $('count').textContent=names[part]+' · '+count+' notes'+(tab.filtered?' · '+tab.filtered+' filtered':'')+(tab.dropped?' · '+tab.dropped+' omitted':'');
-    renderTab();
-    controls();
+  releasePreview();
+  tab=result;
+  tabs.set(tabKey(),tab);
+  if(!tab.groups.length && !tab.dropped) {
+    clearTab('No clear notes found. Try a lighter note filter or another track.');
+    return;
+  }
+  updateSheet();
+}
+function updateSheet(){
+  const show=showNotes.checked;
+  attacks=tab.groups.flatMap(g=>g.notes);
+  if(show)attacks=attacks.concat(tab.unplaced);
+  attacks.sort((a,b)=>a.start-b.start || b.pitch-a.pitch);
+  const next=Array(7).fill(Infinity);
+  for(let i=attacks.length-1;i>=0;i--){
+    const n=attacks[i];
+    if(!n.string)continue;
+    n.stop=Math.min(n.end,next[n.string]);
+    next[n.string]=n.start;
+  }
+  $('empty').hidden=!!attacks.length;
+  $('empty').textContent='No detected notes fit this tuning. Turn on Show notes or try another tuning or capo.';
+  $('rangeHint').hidden=!tab.below;
+  if(tab.below)$('rangeHint').textContent=tab.below+' below '+octaveName(Math.min(...tuning)+capo)+
+    ' · Lowest detection '+octaveName(tab.lowest)+'. Check for octave errors before retuning.';
+  $('compare').hidden=!attacks.length;
+  $('listenTab').disabled=!tab.groups.length;
+  $('noteGuide').hidden=!show;
+  $('positions').textContent='Select a note to see where to play it.';
+  $('unplacedHint').hidden=!tab.dropped;
+  reviewKey();
+  $('count').textContent=names[part]+' · '+attacks.length+' notes'+(tab.filtered?' · '+tab.filtered+' filtered':'')+
+    (tab.dropped?' · '+tab.dropped+(show?' unplaced':' omitted'):'');
+  renderTab();
+  controls();
 }
 async function openSong(file,link,resume=false) {
   await task(async()=>{
@@ -496,18 +519,40 @@ function add(parent,tag,cls,txt=''){
   parent.append(el);return el;
 }
 const onRow=seconds=>(2+96*seconds/rowSize)+'%';
+function showPositions(note){
+  const info=$('positions');
+  info.replaceChildren();
+  add(info,'strong','',octaveName(note.pitch)+' at '+note.start.toFixed(3)+'s'+(note.string?'':' · Unplaced'));
+  for(let string=1;string<=6;string++){
+    const fret=note.pitch-tuning[6-string]-capo;
+    if(fret<0 || fret+capo>tab.frets)continue;
+    const label='String '+string+' · '+(fret?'fret '+fret:'open');
+    if(string===note.string)add(info,'b','',label+' (tab)');
+    else add(info,'span','',label);
+  }
+  if(info.childElementCount===1)add(info,'span','','Out of range for this tuning and capo');
+}
+function markAttack(el,n,notes,t){
+  el.style.left=onRow(n.start-t);
+  const outside=!inScale(n.pitch,referenceKey());
+  el.classList.toggle('outside',outside);
+  el.title=octaveName(n.pitch)+' · '+n.start.toFixed(3)+'s'+(outside?' · Outside scale':'');
+  el.onclick=e=>{
+    e.stopPropagation();
+    if(showNotes.checked)showPositions(n);
+    seek(n.start);
+  };
+  const current={time:n.start,end:n.stop??n.end,el};
+  notes.push(current);
+  return current;
+}
 function renderTab(){
   const sheet=$('tabs');
   sheet.replaceChildren();
+  cursor=null;
+  if(!attacks.length)return;
   const width=sheet.clientWidth;
   rowSize=width<500?1:width<950?2:4;
-  const attacks=tab.groups.flatMap(g=>g.notes).sort((a,b)=>a.start-b.start);
-  const next=Array(7).fill(Infinity);
-  for(let i=attacks.length-1;i>=0;i--){
-    const n=attacks[i];
-    n.stop=Math.min(n.end,next[n.string]);
-    next[n.string]=n.start;
-  }
   const labels=tuning.map(pitchName).reverse();
   if(labels[0]===labels[5]) labels[0]=labels[0].toLowerCase();
   renderedRows=[];
@@ -527,17 +572,26 @@ function renderTab(){
       const rect=grid.getBoundingClientRect();
       seek(t+Math.max(0,Math.min(1,((e.clientX-rect.left)/rect.width-.02)/.96))*rowSize);
     };
-    const previous=[];
+    const previous=[],laneEnds=[];
+    const pitches=showNotes.checked?add(grid,'div','pitches'):null;
     while(attackIndex<attacks.length && attacks[attackIndex].start<t+rowSize){
       const n=attacks[attackIndex++];
+      if(pitches){
+        // Stack close labels without moving them away from their attack times.
+        const x=(n.start-t)*.96*(width-94)/rowSize;
+        let lane=0;
+        while(laneEnds[lane]>x)lane++;
+        laneEnds[lane]=x+38;
+        const pitch=add(pitches,'button','pitch',octaveName(n.pitch));
+        pitch.style.top=(lane*26+13)+'px';
+        pitch.classList.toggle('unplaced',!n.string);
+        markAttack(pitch,n,notes,t);
+      }
+      if(!n.string)continue;
       const el=add(grid,'span','fret',n.fret);
-      el.style.left=onRow(n.start-t);
       el.style.top=(38+24*(n.string-1))+'px';
-      el.classList.toggle('outside',!inScale(n.pitch,referenceKey()));
-      el.title=octaveName(n.pitch)+' · '+n.start.toFixed(3)+'s'+(!inScale(n.pitch,referenceKey())?' · Outside scale':'');
-      el.onclick=e=>{e.stopPropagation();seek(n.start)};
       // Keep both centers exact even for rapid repeats on the same string.
-      const current={time:n.start,end:n.stop,el};
+      const current=markAttack(el,n,notes,t);
       const last=previous[n.string];
       if(last){
         const gap=(n.start-last.time)*.96*(width-94)/rowSize;
@@ -547,8 +601,8 @@ function renderTab(){
         }
       }
       previous[n.string]=current;
-      notes.push(current);
     }
+    if(pitches)pitches.style.height=laneEnds.length*26+'px';
   }
   cursor=document.createElement('div');
   cursor.className='cursor';
@@ -558,11 +612,12 @@ $('export').onclick=()=>{
   const title=$('title').textContent+' - '+models[model]+' - '+names[part]+(channel()==='both'?'':' - '+$('channel').selectedOptions[0].text);
   const text=tabText({
     title, tuning, capo, groups:tab.groups, key:referenceKey(),
+    notes:showNotes.checked?attacks:null,
     agreement:$('agreement').textContent.replace(' (underlined)','')
   });
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
-  link.download=title+' - tab.txt';link.click();
+  link.download=title+(showNotes.checked?' - tab and notes.txt':' - tab.txt');link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),2000);
 };
 window.onresize=()=>{if(track)redraw();if(tab)renderTab()};

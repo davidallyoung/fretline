@@ -1,4 +1,5 @@
 """Manage per-track stems, note caches and analysis jobs."""
+from collections import Counter
 import json
 import logging
 from pathlib import Path
@@ -9,12 +10,23 @@ import torch
 from fretline.audio.demo import synthesize
 from fretline.audio.io import describe
 from fretline.separation.pipeline import MODELS, PARTS, separate
-from fretline.tablature.fingering import assign
+from fretline.tablature.fingering import FRETS, assign
 from fretline.transcription import tonality
 from fretline.transcription.detection import detect
 
 logger = logging.getLogger(__name__)
 standard = [40, 45, 50, 55, 59, 64]
+
+
+def _unplaced(notes, groups):
+    """Match one detection per placement, including repeats within a strum."""
+    def event(n):
+        return n["pitch"], n["start"], n["end"]
+
+    remaining = Counter(map(event, notes))
+    remaining.subtract(event(n) for group in groups for n in group["notes"])
+    return [dict(pitch=pitch, start=start, end=end)
+            for pitch, start, end in remaining.elements()]
 
 
 class Track:
@@ -64,6 +76,8 @@ class Track:
         update("Finding fingerings", 1)
         notes = [n for n in self.events[key] if n["confidence"] >= threshold]
         tab = assign(notes, tuning, capo, timed=True)
+        tab["unplaced"] = _unplaced(notes, tab["groups"]) if tab["dropped"] else []
+        tab["frets"] = FRETS
         low = [n["pitch"] for n in notes if n["pitch"] < min(tuning) + capo]
         tab["below"] = len(low)
         tab["lowest"] = min(low, default=None)
