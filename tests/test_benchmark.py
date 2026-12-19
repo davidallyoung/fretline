@@ -30,7 +30,7 @@ class Benchmark(unittest.TestCase):
 
     def capture(self, name, events, threshold=None):
         self.manifest.write_text(json.dumps(self.inputs))
-        with patch("fretline.tracks.detect", side_effect=lambda *_: deepcopy(events)):
+        with patch("fretline.tracks.detect", side_effect=lambda *_, part: deepcopy(events)):
             return runner.run(self.manifest, self.root / name, "quick", True, threshold)
 
     def test_real_decode_threshold_and_replay_report(self):

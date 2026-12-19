@@ -22,17 +22,19 @@ class TranscriptionTests(unittest.TestCase):
                     wave *= np.exp(-(harmonic + 3) * t) * 0.15 / harmonic
                     audio[offset:offset + len(t)] += wave
 
-        progress = []
-        notes = transcribe(audio, sr, progress.append)
-        json.dumps(notes, allow_nan=False)
-        self.assertEqual(progress[0], 0.0)
-        self.assertEqual(progress[-1], 1.0)
-        self.assertEqual(progress, sorted(progress))
-        for pitch, start in [(37, 0), (45, 1.4), (52, 1.4), (57, 1.4), (45, 2.0)]:
-            matches = [n for n in notes if n["pitch"] == pitch and abs(n["start"] - start) < 0.05]
-            self.assertEqual(len(matches), 1, notes)
-            self.assertGreater(matches[0]["end"], start + 0.3)
-        self.assertEqual(len([n for n in notes if n["pitch"] == 45]), 2)
+        for refine in (False, True):
+            with self.subTest(refine=refine):
+                progress = []
+                notes = transcribe(audio, sr, progress.append, refine=refine)
+                json.dumps(notes, allow_nan=False)
+                self.assertEqual(progress[0], 0.0)
+                self.assertEqual(progress[-1], 1.0)
+                self.assertEqual(progress, sorted(progress))
+                for pitch, start in [(37, 0), (45, 1.4), (52, 1.4), (57, 1.4), (45, 2.0)]:
+                    matches = [n for n in notes if n["pitch"] == pitch and abs(n["start"] - start) < 0.05]
+                    self.assertEqual(len(matches), 1, notes)
+                    self.assertGreater(matches[0]["end"], start + 0.3)
+                self.assertEqual(len([n for n in notes if n["pitch"] == 45]), 2)
 
     def test_repeated_attack_and_sustain_dropout(self):
         frames = np.zeros((40, 88), dtype=np.float32)

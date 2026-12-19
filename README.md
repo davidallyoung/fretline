@@ -60,7 +60,7 @@ Treat the tab as a draft. A bend can appear as several notes, and another instru
 
 ### What stays on this computer?
 
-Audio analysis runs locally. Model weights live in `.models` and working audio lives in `.session`. New imports are temporary. YouTube imports contact YouTube, and optional Aspire diagnostics go to a local dashboard.
+Audio analysis runs locally. The guitar note model ships with Fretline. Downloaded separation weights live in `.models` and working audio lives in `.session`. New imports are temporary. YouTube imports contact YouTube, and optional Aspire diagnostics go to a local dashboard.
 
 To stop the desktop studio, wait for processing to finish and close the window. Closing a browser tab leaves its server running.
 

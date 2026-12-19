@@ -15,7 +15,8 @@
 
 ## Detect pitches and estimate the key
 
-- Chords uses [Spotify Basic Pitch](https://github.com/spotify/basic-pitch) on CPU with overlapping ONNX windows. Single line combines the bundled torchcrepe full model with harmonic evidence every 10 ms. A sequence search balances changes of pitch against sustained notes and silence. The detector can jump between guitarists when both are loud. Events are cached separately for each detector, stem and channel.
+- Chords uses [Spotify Basic Pitch](https://github.com/spotify/basic-pitch) on CPU with overlapping ONNX windows. On guitar stems, a [small guitar model](guitar-model.md) also checks how each pitch and its harmonics change during a strum. Choose **All detections** to include quiet chord tones and possible re-picks. **Balanced** is the default on imports and helps remove extra notes.
+- Single line combines the bundled torchcrepe full model with harmonic evidence every 10 ms. A sequence search balances changes of pitch against sustained notes and silence. The detector can jump between guitarists when both are loud. Events are cached separately for each detector, stem and channel.
 - The key estimator aggregates spectral peaks into twelve pitch classes, normalizes each time slice and compares the full recording with major and minor profiles in each key. A close second is displayed for tentative estimates. Weak or ambiguous evidence may produce no estimate.
 
 ## Choose strings and frets
@@ -25,7 +26,7 @@
 
 ## Local files and sessions
 
-- If a local saved song exists in `.session/current`, Fretline loads it on startup. Saved audio, separated stems and model weights are excluded from Git. New imports remain temporary.
+- If a local saved song exists in `.session/current`, Fretline loads it on startup. Saved audio, separated stems and downloaded separation weights are excluded from Git. New imports remain temporary.
 - Audio is processed locally. Downloaded model weights live under `.models`. The server keeps decoded audio in `.session` while you work. Loading another song releases the previous track. Temporary files can remain after a forced shutdown. Closing a browser tab does not shut down the server. This is a single-user local development server.
 
 ## Implementation notes

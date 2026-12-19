@@ -1,6 +1,6 @@
 # Third-party software and model notices
 
-[Fretline’s MIT license](LICENSE) applies to its original code and documentation. The source repository contains no pretrained weights or third-party music. Installation fetches Python packages, some of which include models or native binaries. The studio downloads MVSep Mega at startup if needed. Each component retains its own terms.
+[Fretline’s MIT license](LICENSE) applies to its original code and documentation. The repository includes Fretline's guitar note model. The training recordings stay outside the repository. Installation fetches Python packages, some of which include models or native binaries. The studio downloads MVSep Mega at startup if needed. Each component retains its own terms.
 
 ## Models
 
@@ -10,6 +10,7 @@ Fretline downloads MVSep Mega into `.models/`. Basic Pitch and torchcrepe includ
 | --- | --- | --- |
 | [MVSep Mega 53 stems v1](https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/tag/v1.0.21) by ZFTurbo | Night Drive at startup and **Separate tracks** for imported songs | The [author confirms MIT for the 53-stem weights](https://github.com/ZFTurbo/Music-Source-Separation-Training/issues/245) and discusses limitations concerning training data. See the [upstream license](https://github.com/ZFTurbo/Music-Source-Separation-Training/blob/main/LICENSE). |
 | [Basic Pitch](https://github.com/spotify/basic-pitch) by Spotify, `icassp_2022/nmp.onnx` | Chords detection, including the demo tab | The package includes the [Apache License 2.0](https://github.com/spotify/basic-pitch/blob/main/LICENSE). |
+| [Fretline guitar refiner](docs/guitar-model.md), `guitar.npz` | Chords on guitar stems | Trained locally using Basic Pitch outputs, generated exercises and [GuitarSet and EGSet12](docs/benchmark-real.md) recordings and annotations under CC BY 4.0. |
 | [torchcrepe](https://github.com/maxrmorrison/torchcrepe) by Max Morrison, full model | Single line detection | The package is MIT licensed. See also the [original CREPE project](https://github.com/marl/crepe). |
 
 The Mega download URL and SHA-256 checksum are in [mega.py](fretline/separation/mega.py). A checksum verifies file identity only.

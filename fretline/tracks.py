@@ -74,7 +74,8 @@ class Track:
         with stage("notes.detect", detector=detector, cached=key in self.events, channel=channel):
             if key not in self.events:
                 self.events[key] = detect(
-                    self.part_path(part), channel, lambda f: update("Detecting notes", f), detector)
+                    self.part_path(part), channel, lambda f: update("Detecting notes", f),
+                    detector, part=part)
         update("Finding fingerings", 1)
         notes = [n for n in self.events[key] if n["confidence"] >= threshold]
         lead = part == "electric-guitar" or detector == "melody"
