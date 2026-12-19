@@ -37,6 +37,25 @@ const unpitched=['drums','kick','snare','toms','hh','percussion','tambourine','c
 const positions=['left','center','right'];
 let part='guitar',hasSaved=false;
 let diagnostics=false;
+// Only one task runs at a time. Keep its server trace through the final status poll.
+let taskParent;
+function timing(action,start,ok=true,parent=null) {
+  if(!diagnostics)return;
+  const headers={'X-Fretline':'local','Content-Type':'application/json'};
+  if(parent)headers.traceparent=parent;
+  const ms=Math.min(3600000,performance.now()-start);
+  fetch('/ui-timing',{method:'POST',headers,body:JSON.stringify({action,ms,ok})}).catch(()=>{});
+}
+function measure(action,fn,parent=null) {
+  if(!diagnostics)return fn();
+  const start=performance.now();
+  let ok=false;
+  try {
+    const result=fn();
+    ok=true;
+    return result;
+  } finally { timing(action,start,ok,parent) }
+}
 const threshold=()=>Number($('filter').value);
 const detector=()=>$('detector').value;
 const positionChanges=new Map();
@@ -104,7 +123,7 @@ function setRhythm(value){
   if(!value)enableClick(false);
   metronome.setGrid(value?.beats||[],pulses,value?.downbeat);
 }
-$('metronome').onclick=()=>enableClick($('metronome').getAttribute('aria-pressed')!=='true');
+$('metronome').onclick=()=>measure('metronome',()=>enableClick($('metronome').getAttribute('aria-pressed')!=='true'));
 $('rhythm').onclick=()=>{
   const estimate=track.mix.rhythm;
   $('rhythmEstimate').textContent=estimate?'Estimated at original speed · '+estimate.bpm+' BPM · '+
@@ -195,7 +214,7 @@ function selectPart(key,solo=true){
   partDisplay();
   clearTab(unpitched.includes(part)?'Select a pitched instrument to generate a tab.':'Generate a tab for '+names[key]+'.');
   switchTo(solo?'guitar':'mix');
-  if(tabs.has(tabKey()))showTab(tabs.get(tabKey()));
+  if(tabs.has(tabKey()))measure('cached_tab',()=>showTab(tabs.get(tabKey())));
 }
 function notice(text='') {
   $('notice').textContent=text;
@@ -272,8 +291,8 @@ $('channel').onchange=()=>{
 function refreshTab(){
   if(!tab)return;
   clearTab();
-  if(tabs.has(tabKey()))showTab(tabs.get(tabKey()));
-  else task(()=>processTrack('tab'));
+  if(tabs.has(tabKey()))measure('cached_tab',()=>showTab(tabs.get(tabKey())));
+  else task('tab',()=>processTrack('tab'));
 }
 $('detector').onchange=$('filter').onchange=refreshTab;
 $('guide').onclick=()=>$('help').showModal();
@@ -283,18 +302,26 @@ async function api(path,method='GET',body) {
   const headers={'X-Fretline':'local'};
   if(typeof body==='string') headers['Content-Type']='application/json';
   const response=await fetch(path,{method,headers,body,cache:'no-store'});
+  if(busy && response.headers.has('traceparent'))taskParent=response.headers.get('traceparent');
   const result=await response.json();
   if(!response.ok || result.error) throw new Error(result.error||'Request failed.');
   return result;
 }
-async function task(fn) {
+async function task(action,fn) {
   if(busy) return;
+  const start=performance.now();
+  taskParent=null;
+  let ok=false;
   busy=true; $('ready').textContent='Working…'; controls(); notice();
-  try { await fn() }
+  try { await fn(); ok=true }
   catch(e) {
     notice(e.message);
     if(!tab) clearTab('No tab yet. Try again or load a different song.');
-  } finally { busy=false; controls() }
+  } finally {
+    busy=false; controls();
+    timing(action,start,ok,taskParent);
+    taskParent=null;
+  }
 }
 async function processTrack(mode,initial=false) {
   if(!initial) await api('/run/'+track.id,'POST',JSON.stringify({
@@ -363,11 +390,11 @@ function updateSheet(){
   reviewKey();
   $('count').textContent=names[part]+' · '+attacks.length+' notes'+(tab.filtered?' · '+tab.filtered+' filtered':'')+
     (tab.dropped?' · '+tab.dropped+(show?' unplaced':' omitted'):'');
-  renderTab();
+  measure('render',renderTab,taskParent);
   controls();
 }
 async function openSong(file,link,resume=false) {
-  await task(async()=>{
+  await task(link?'youtube':file?'import':'open',async()=>{
     audio.pause();
     let next;
     if(link) {
@@ -430,8 +457,8 @@ async function openPassage(params){
   if(!tab)await processTrack('tab');
   document.querySelector('.sheet').scrollIntoView({block:'center'});
 }
-$('split').onclick=()=>task(()=>processTrack('split'));
-$('generate').onclick=()=>task(()=>processTrack('tab'));
+$('split').onclick=()=>task('split',()=>processTrack('split'));
+$('generate').onclick=()=>task('tab',()=>processTrack('tab'));
 $('load').onclick=()=>$('file').click();
 $('youtube').onclick=()=>{
   $('linkDialog').showModal();
@@ -464,6 +491,7 @@ function routeAudio(){
   gains.forEach((g,i)=>g.gain.value=(selected==='both'||+selected===i)?trackLevel:0);
 }
 async function play() {
+  const start=performance.now(), action='play.'+(source==='guitar'?'stem':source);
   try {
     if(!context) {
       context=new AudioContext();
@@ -487,12 +515,21 @@ async function play() {
     }
     await context.resume();
     await audio.play();
+    timing(action,start);
   } catch(e) {
     if(e.name==='AbortError')return;
+    timing(action,start,false);
     notice('Playback failed. Reload the song and try again.');
     if(diagnostics)api('/playback-error','POST').catch(()=>{});
   }
 }
+let sourceStarted;
+function sourceReady(ok) {
+  if(sourceStarted!==undefined)timing('switch',sourceStarted,ok);
+  sourceStarted=undefined;
+}
+audio.oncanplay=()=>sourceReady(true);
+audio.onerror=()=>sourceReady(false);
 function switchTo(kind,reset=false) {
   const position=reset?0:audio.currentTime;
   const resume=!audio.paused;
@@ -502,6 +539,7 @@ function switchTo(kind,reset=false) {
   routeAudio();
   const url=kind==='tab'?preview.url:'/audio/'+track.id+'/'+(kind==='guitar'?model+'/'+part:'mix');
   if(reset || audio.getAttribute('src')!==url){
+    if(diagnostics)sourceStarted=performance.now();
     audio.src=url;
     audio.currentTime=position;
     audio.playbackRate=+$('rate').value;
@@ -512,7 +550,7 @@ function switchTo(kind,reset=false) {
 $('listenMix').onclick=$('mix').onclick=()=>switchTo('mix');
 $('listenStem').onclick=()=>switchTo('guitar');
 $('listenTab').onclick=()=>{
-  preview??=synthesizeTab(tab.groups,track.mix.duration,tuning,capo);
+  preview??=measure('synthesize',()=>synthesizeTab(tab.groups,track.mix.duration,tuning,capo));
   switchTo('tab');
 };
 $('tabPlay').onclick=()=>$('play').click();
@@ -713,7 +751,7 @@ function renderTab(){
   cursor.className='cursor';
   activeRow=-1; sync();
 }
-$('export').onclick=()=>{
+$('export').onclick=()=>measure('export',()=>{
   const title=$('title').textContent+' - '+modelName+' - '+names[part]+(channel()==='both'?'':' - '+$('channel').selectedOptions[0].text);
   const text=tabText({
     title, tuning, capo, groups:tab.groups, key:referenceKey(),
@@ -724,7 +762,7 @@ $('export').onclick=()=>{
   link.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
   link.download=title+(showNotes.checked?' - tab and notes.txt':' - tab.txt');link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),2000);
-};
+});
 window.onresize=()=>{if(track)redraw();if(tab)renderTab()};
 window.addEventListener('pagehide', event=>{
   if(!event.persisted && track && track.id!=='demo') {

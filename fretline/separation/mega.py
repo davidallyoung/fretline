@@ -11,7 +11,7 @@ import torch
 
 from fretline.audio import SR
 from fretline.paths import MODELS_DIR
-from fretline.telemetry import cuda_memory, stage
+from fretline.telemetry import cache_lookup, stage
 
 URL = "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt"
 SHA256 = "c62820893bbf86d4e734f966bd142d9157cfc8bb8e79e9d8f9ea553f3ff3519f"
@@ -26,14 +26,9 @@ WINDOW = 862 * 512
 HOP = WINDOW // 2
 
 
-def load_model(device):
+@stage("mega.build")
+def build_model():
     from bs_roformer.bs_roformer import BSRoformer, MaskEstimator
-    WEIGHTS.parent.mkdir(exist_ok=True)
-    if not WEIGHTS.exists():
-        torch.hub.download_url_to_file(URL, str(WEIGHTS), hash_prefix=SHA256)
-    with WEIGHTS.open("rb") as f:
-        if hashlib.file_digest(f, "sha256").hexdigest() != SHA256:
-            raise ValueError("Invalid MVSep checkpoint.")
     model = BSRoformer(dim=256, depth=12, stereo=True, num_stems=0,
                        time_transformer_depth=1, freq_transformer_depth=1)
     # Large decoder weights can be assigned straight from the FP16 checkpoint.
@@ -41,14 +36,28 @@ def load_model(device):
         for _ in STEMS:
             model.mask_estimators.append(MaskEstimator(dim=256, dim_inputs=model.band_split.dim_inputs,
                                                        depth=2, mlp_expansion_factor=2))
-    state = torch.load(WEIGHTS, map_location="cpu", weights_only=True)
-    model.load_state_dict(state, strict=True, assign=True)
-    model.layers.float()
-    model.final_norm.float()
-    model.band_split.float()
-    if device == "cpu":
-        model.float()
-    return model.eval().to(device)
+    return model
+
+
+def load_model(device):
+    WEIGHTS.parent.mkdir(exist_ok=True)
+    if not WEIGHTS.exists():
+        with stage("mega.download"):
+            torch.hub.download_url_to_file(URL, str(WEIGHTS), hash_prefix=SHA256)
+    with stage("mega.verify"), WEIGHTS.open("rb") as f:
+        if hashlib.file_digest(f, "sha256").hexdigest() != SHA256:
+            raise ValueError("Invalid MVSep checkpoint.")
+    model = build_model()
+    with stage("mega.checkpoint"):
+        state = torch.load(WEIGHTS, map_location="cpu", weights_only=True)
+        model.load_state_dict(state, strict=True, assign=True)
+        model.layers.float()
+        model.final_norm.float()
+        model.band_split.float()
+        if device == "cpu":
+            model.float()
+    with stage("mega.to_device", device=device):
+        return model.eval().to(device)
 
 
 def estimates(model, stereo):
@@ -82,9 +91,10 @@ def separate(path, out_dir, progress):
     if shutil.disk_usage(out_dir).free < 8 * info.frames * (len(STEMS)+1) + 512 * 1024**2:
         raise ValueError("Insufficient workspace space for the 53-instrument pass.")
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    with stage("mega.load", device=device, weights_cached=WEIGHTS.exists()):
+    cached = WEIGHTS.exists()
+    cache_lookup("mega.weights", cached)
+    with stage("mega.load", device=device, weights_cached=cached):
         model = load_model(device)
-        cuda_memory()
     fade = np.sin(np.arange(HOP) * np.pi / WINDOW).astype("float32")**2
     tail = np.zeros((len(STEMS), 2, HOP), np.float32)
     energy = np.zeros(len(STEMS))
@@ -115,7 +125,6 @@ def separate(path, out_dir, progress):
                             outputs[j].write(data.T)
                         tail[j] = audio[:, HOP:] * (1 - fade)
                 progress(.94 * min(1., (start + 2*HOP) / (info.frames + HOP)))
-        cuda_memory()
         with stage("mega.write"):
             kept = []
             for j, name in enumerate(STEMS):

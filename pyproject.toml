@@ -29,6 +29,7 @@ smoke = ["playwright>=1.66.1"]
 desktop = ["pywebview==6.2.1"]
 aspire = [
     { include-group = "desktop" },
+    "psutil>=7,<9",
     "opentelemetry-sdk>=1.46,<2",
     "opentelemetry-exporter-otlp-proto-grpc>=1.46,<2",
 ]

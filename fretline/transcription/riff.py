@@ -5,6 +5,8 @@ from scipy.fft import rfft
 from scipy.signal import find_peaks, resample_poly
 import torch
 
+from fretline.telemetry import stage
+
 
 RATE = 16_000
 HOP = 160  # 10 ms between frame centers
@@ -129,8 +131,11 @@ def detect(audio, rate, progress):
         progress(1.)
         return []
     if rate != RATE:
-        samples = resample_poly(samples, RATE, rate)
-    scores, energy = _scores(samples, progress)
-    events = _events(scores, energy, duration)
+        with stage("notes.resample"):
+            samples = resample_poly(samples, RATE, rate)
+    with stage("melody.inference"):
+        scores, energy = _scores(samples, progress)
+    with stage("melody.events"):
+        events = _events(scores, energy, duration)
     progress(1.)
     return events
