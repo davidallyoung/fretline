@@ -2,7 +2,7 @@
 
 **First experiment** — Pick a four-bar electric guitar part, separate the song with MVSep Mega, and audition the stereo, left and right versions of the guitar stem. Select the clearest version and the guitar tuning. Compare a pitch-first transcription with Guitab E25 where standard tuning applies. Measure how many minutes it takes to correct the draft.
 
-This document records the initial research. [Fretline](README.md) now offers MVSep Mega, pitch detection and a tuning-aware fingering solver. The alternatives below are research ideas.
+This document records the initial research. [Fretline](../README.md) now offers MVSep Mega, pitch detection and a tuning-aware fingering solver. The alternatives below are research ideas.
 
 ## Electric guitar priorities
 

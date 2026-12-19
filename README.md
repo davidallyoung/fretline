@@ -47,7 +47,7 @@ The first launch can take several minutes. You can copy the shortcut to your des
 
 Use the same setup command without `--group desktop`, then double-click **Fretline.cmd**. It opens [the local studio](http://127.0.0.1:7861/) and reuses a running server. Keep the server terminal open and press **Ctrl+C** there to stop it.
 
-Use one launcher per checkout. After a dependency update, close Fretline and repeat your chosen sync command. See the [desktop evaluation](DESKTOP.md) for details on the Windows prototype.
+Use one launcher per checkout. After a dependency update, close Fretline and repeat your chosen sync command. See the [desktop evaluation](docs/desktop.md) for details on the Windows prototype.
 
 ## Bring a song
 
@@ -70,7 +70,7 @@ For development, install the [Aspire CLI](https://aspire.dev/get-started/install
 
 ```powershell
 uv sync --locked --group aspire --group smoke
-npm ci
+npm ci --prefix aspire
 aspire run
 ```
 

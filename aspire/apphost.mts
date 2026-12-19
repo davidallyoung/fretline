@@ -11,7 +11,7 @@ if (ui !== 'desktop' && ui !== 'browser') {
     throw new Error('FRETLINE_UI must be desktop or browser.');
 }
 const entry = ui === 'desktop' ? 'fretline.desktop' : 'fretline.web.app';
-await builder.addExecutable('studio', 'uv', '.', ['run', '--no-sync', 'python', '-m', entry])
+await builder.addExecutable('studio', 'uv', '..', ['run', '--no-sync', 'python', '-m', entry])
     .withHttpEndpoint({ port, isProxied: false })
     .withEnvironment('FRETLINE_PORT', String(port))
     .withEnvironment('FRETLINE_ASPIRE', '1')

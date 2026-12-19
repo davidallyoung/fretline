@@ -32,4 +32,4 @@
 
 The Basic Pitch wheel supplies the ONNX model. The uv metadata override in `pyproject.toml` skips the wheel's Python dependencies, including TensorFlow. Fretline runs the model with ONNX Runtime.
 
-To update the YouTube downloader, run `uv lock --upgrade-package yt-dlp`, then repeat your sync command. See [RESEARCH.md](../RESEARCH.md) for the initial experiments and alternative model choices.
+To update the YouTube downloader, run `uv lock --upgrade-package yt-dlp`, then repeat your sync command. See the [initial research](research.md) for experiments and alternative model choices.
