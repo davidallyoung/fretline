@@ -71,6 +71,18 @@ keyGuide.onchange=()=>{
 showNotes.onchange=()=>{if(tab)updateSheet()};
 
 const metronome=createMetronome(audio);
+function bindVolume(slider,apply){
+  const output=slider.nextElementSibling;
+  slider.oninput=()=>{
+    output.value=slider.value+'%';
+    slider.setAttribute('aria-valuetext',output.value);
+    apply(slider.valueAsNumber/100);
+  };
+  slider.oninput();
+}
+let trackLevel;
+bindVolume($('volume'),level=>{trackLevel=level;routeAudio()});
+bindVolume($('metronomeVolume'),metronome.setVolume);
 let rhythm, beatPosition;
 function enableClick(on){
   $('metronome').setAttribute('aria-pressed',on);
@@ -454,7 +466,7 @@ function releasePreview(){
 function routeAudio(){
   if(!gains) return;
   const selected=source==='guitar'?channel():'both';
-  gains.forEach((g,i)=>g.gain.value=selected==='both'?1:(+selected===i?1:0));
+  gains.forEach((g,i)=>g.gain.value=(selected==='both'||+selected===i)?trackLevel:0);
 }
 async function play() {
   try {
@@ -512,13 +524,10 @@ $('play').onclick=()=>audio.paused?play():audio.pause();
 $('restart').onclick=()=>seek(0);
 $('seek').oninput=e=>seek(+e.target.value);
 $('rate').onchange=e=>audio.playbackRate=+e.target.value;
-audio.volume=+$('volume').value;
-$('volume').oninput=e=>{audio.volume=+e.target.value;audio.muted=false};
 $('mute').onclick=()=>audio.muted=!audio.muted;
 audio.onvolumechange=()=>{
-  $('mute').innerHTML=icon(audio.muted||audio.volume===0?'muted':'volume');
-  $('mute').ariaLabel=audio.muted?'Unmute':'Mute';
-  $('volume').value=audio.muted?0:audio.volume;
+  $('mute').innerHTML=icon(audio.muted?'muted':'volume');
+  $('mute').ariaLabel=$('mute').title=audio.muted?'Unmute all':'Mute all';
 };
 function seek(t) {
   audio.currentTime=Math.min(track.mix.duration,Math.max(0,t));

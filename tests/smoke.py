@@ -78,6 +78,71 @@ def check_alignment(page, mix):
         assert match.max() > .65 and abs(delta) < .025, (i, delta, match.max())
 
 
+def check_click_volume(page, output, regular_peak, accent_peak):
+    slider = page.get_by_role("slider", name="Click volume")
+    expect(slider).to_have_value("100")
+    slider.press("End")
+    expect(page.locator("#clickPercent")).to_have_text("200%")
+    page.locator(".rhythmRow").screenshot(path=output / "click-volume.png")
+    page.evaluate("probe.clicks = []")
+    page.click("#play")
+    page.wait_for_function("probe.clicks.length >= 1")
+    slider.press("Home")
+    expect(page.locator("#clickPercent")).to_have_text("0%")
+    # Leave a full beat silent, then turn the click back up during playback.
+    page.wait_for_function("document.querySelector('audio').currentTime > 2.16")
+    slider.press("PageUp")
+    expect(slider).to_have_value("20")
+    page.wait_for_function("document.querySelector('audio').currentTime > 2.6")
+    page.click("#play")
+    clicks = page.evaluate("probe.clicks")
+    assert len(clicks) == 2, clicks
+    assert abs(clicks[0]["peak"] / regular_peak - 2) < .05, clicks
+    assert abs(clicks[1]["peak"] / accent_peak - .2) < .02, clicks
+    expect(page.get_by_role("slider", name="Track volume")).to_have_value("80")
+    print("Measured 200%, silent and 20% clicks with unchanged track volume")
+
+
+def check_track_volume(page, output, regular_peak):
+    track = page.get_by_role("slider", name="Track volume")
+    click = page.get_by_role("slider", name="Click volume")
+    track.press("Home")
+    page.click("#restart")
+    # Restore the full signal path. At zero track volume only clicks should reach the output.
+    page.evaluate("probe.song.gain.value = 1; probe.clicks = []")
+    page.click("#play")
+    page.wait_for_function("document.querySelector('audio').currentTime > .55")
+    page.click("#mute")
+    page.wait_for_function("document.querySelector('audio').currentTime > .99")
+    page.click("#mute")
+    page.wait_for_function("document.querySelector('audio').currentTime > 1.36")
+    page.click("#play")
+    clicks = page.evaluate("probe.clicks")
+    assert len(clicks) == 3 and abs(clicks[1]["peak"] / regular_peak - .2) < .02, clicks
+    expect(track).to_have_value("0")
+    expect(click).to_have_value("20")
+    page.evaluate("clearInterval(probe.timer)")
+    page.click("#metronome")
+    track.press("PageUp")
+    track.press("PageUp")
+    expect(track).to_have_value("20")
+    page.locator(".player").screenshot(path=output / "track-volume.png")
+    page.click("#play")
+    page.wait_for_function("document.querySelector('audio').currentTime > 1.8")
+    # Compare the same audio samples before and after the track volume control.
+    ratio = page.evaluate("""() => {
+        const peak = node => {
+            const samples = new Float32Array(node.fftSize);
+            node.getFloatTimeDomainData(samples);
+            return Math.max(...samples.slice(-8192).map(Math.abs));
+        };
+        return peak(probe.output) / peak(probe.music);
+    }""")
+    page.click("#play")
+    assert abs(ratio - .2) < .02, ratio
+    print("Measured click-only playback, mute all and reduced track gain", round(ratio, 2))
+
+
 def check_metronome(page, output, mix):
     expect(page.locator("#rhythm")).to_contain_text("120 BPM")
     expect(page.locator("#rhythm")).to_contain_text("4/4")
@@ -123,8 +188,8 @@ def check_metronome(page, output, mix):
     clicks = page.evaluate("probe.clicks")
     assert len(clicks) == 4 and abs(clicks[-1]["time"] - clicks[0]["time"] - 1.2) < .06, clicks
     assert min(clicks[0]["peak"], clicks[3]["peak"]) > 1.1 * max(c["peak"] for c in clicks[1:3]), clicks
-    page.evaluate("clearInterval(probe.timer); probe.song.gain.value = 1")
-    toggle.click()
+    check_click_volume(page, output, clicks[1]["peak"], clicks[0]["peak"])
+    check_track_volume(page, output, clicks[1]["peak"])
     page.click("#rhythm")
     page.click("#autoRhythm")
     expect(page.locator("#rhythm")).to_contain_text("120 BPM · 4/4")
@@ -390,6 +455,13 @@ def exercise(pw, url, mix, output):
         rows = annotated.split("Sounding notes")[1].splitlines()[2:]
         assert [row.split()[1] for row in rows] == page.locator(".pitch").all_text_contents()
         page.set_viewport_size({"width":390,"height":844})
+        expect(page.locator("#volume")).to_be_visible()
+        expect(page.locator("#volume")).to_have_value("20")
+        page.locator("#volume").press("ArrowRight")
+        expect(page.locator('output[for="volume"]')).to_have_text("21%")
+        expect(page.locator("#metronomeVolume")).to_have_value("20")
+        page.locator("#metronomeVolume").press("ArrowRight")
+        expect(page.locator("#clickPercent")).to_have_text("25%")
         page.screenshot(path=output / "mobile.png",full_page=True)
         assert page.evaluate("document.body.scrollWidth<=innerWidth")
         page.click("#rhythm")
