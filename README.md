@@ -70,7 +70,13 @@ First use downloads the selected model weights (about 699 MB for BS-RoFormer SW 
 
 After syncing, run `uv run --no-sync python -m unittest discover -v` from this folder. For a single domain, use e.g. `uv run --no-sync python -m unittest discover -s tests/separation -v`.
 
-For the optional browser test, install Chrome and add `--group smoke` to your sync command to install Playwright. Start the server and run `uv run --no-sync python -m tests.smoke` in a second terminal. It submits the generated demo as a fresh upload and checks playback, separation, alternate tuning, capo, channel selection and export. Screenshots go under `.session`.
+Before every Codex commit, the [verification skill](.agents/skills/fretline-verify/SKILL.md) checks the staged snapshot and the specific behavior that changed. This repository instruction leaves your Git hooks alone.
+
+Install Chrome and add `--group smoke` to your sync command to install Playwright. Stage the intended files and run `uv run --no-sync python -m tests.verify` from the repository root.
+
+The verifier starts a private server on a free port. Chrome opens Night Drive, uploads it as a new song, separates tracks, downloads a stereo guitar WAV, generates and exports a retuned tab, checks playback and returns to the demo. The first run needs the Demucs, lead and BS-RoFormer weights. Use `--models PATH` to reuse an existing Fretline `.models` directory. Screenshots and the exported TXT stay in a new ignored `.session/verify-*` directory. Temporary audio and the checkout are removed on exit.
+
+Use `uv run --no-sync python -m tests.verify --working-tree` to try changes before staging. The separate `uv run --no-sync python -m tests.smoke` command targets a running studio on port 7861 and can change its session.
 
 For the initial experiments and alternative model choices see [RESEARCH.md](RESEARCH.md).
 
