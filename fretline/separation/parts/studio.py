@@ -15,14 +15,16 @@ PART = re.compile(r"(left|right|center)-(high|low)(-[12])?|center-(solo|backing)
 
 def render(folder):
     """Export the two studio choices without the benchmark's negative controls."""
-    guides = {}
-    routes = templates.outputs(folder, folder, guides, controls=False)
-    estimates = phrases.split(routes["guided"], folder / "phrases", guides)
+    prepared = templates.prepare(folder)
+    if prepared is None:
+        return []
+    original, _, guided = prepared
+    masks = phrases.partitions(original)
     names = []
-    for route, prefix in (("partition", "guitar"), ("phrases", "guided")):
-        for path in estimates[route]:
-            name = f"{prefix}-{path.stem}"
-            path.replace(folder / (name + ".wav"))
+    for prefix, parts in (("guitar", original), ("guided", guided())):
+        for key, samples in phrases.split(parts, masks):
+            name = f"{prefix}-{key}"
+            sf.write(folder / (name + ".wav"), samples, SR, subtype="FLOAT")
             names.append(name)
     return names
 

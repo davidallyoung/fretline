@@ -90,6 +90,15 @@ def _near(by_pitch, note, seconds):
     return i < len(times) and times[i] <= note["start"] + seconds + 1e-10
 
 
+def extras(refs, estimates, paired, other):
+    """Yield unmatched notes and whether only a competing guitar supports each pitch."""
+    used = set(paired.values())
+    target, competing = _index(refs), _index(other)
+    for j, note in enumerate(estimates):
+        if j not in used:
+            yield note, _near(competing, note, .05) and not _near(target, note, .10)
+
+
 def _block(note):
     return int(note["start"] * BLOCKS_PER_SECOND)
 
@@ -98,21 +107,16 @@ def _score(refs, labels, estimates, states, other):
     """Match across boundaries, then bin pairs by reference and extras by prediction."""
     counts = {name: Counter() for name in SLICES}
     paired = match(refs, estimates, 50, pitch=True)
-    used = set(paired.values())
     for i, note in enumerate(refs):
         c = counts[states[_block(note)]]
         c["reference"] += 1
         if i in paired:
             c["hits"] += 1
             c["predicted"] += 1
-    target = _index(refs)
-    for j, note in enumerate(estimates):
-        if j in used:
-            continue
+    for note, other_only in extras(refs, estimates, paired, other):
         c = counts[states[_block(note)]]
         c["predicted"] += 1
-        if _near(other, note, .05) and not _near(target, note, .10):
-            c["other_only"] += 1
+        c["other_only"] += other_only
     checked = match(labels, estimates, 50, pitch=True)
     for i, note in enumerate(labels):
         c = counts[states[_block(note)]]
@@ -180,8 +184,8 @@ def _song(song, route, candidates, threshold, totals):
                             n == 1, n == 2, n >= 3], SLICES[1:], default="quiet")
         labels = guitar.get("labels", {})
         manual = labels["notes"] if labels.get("verified") else []
-        other = _index(note for j, (_, ref, _) in enumerate(parts) if i != j
-                       for note in ref["notes"] if masks[j, _block(note)])
+        other = [note for j, (_, ref, _) in enumerate(parts) if i != j
+                 for note in ref["notes"] if masks[j, _block(note)]]
         tracks[key] = dict(assigned=bool(row["output"]), active=seconds(active), overlap=seconds(concurrent),
                            overlap_si_sdr_db=_isolation(data[i][concurrent]), methods={})
         for method, predictions in candidates.items():

@@ -12,23 +12,17 @@ from fretline.separation.parts import phrases, templates
 
 class ExampleTests(unittest.TestCase):
     def test_partition_preserves_the_clock_and_ignores_simple_volume_changes(self):
-        root = Path(self.enterContext(TemporaryDirectory()))
         t = np.arange(32 * SR + 1) / SR
         tone = np.sin(2 * np.pi * 220 * t).astype("float32")
         self.assertIsNone(phrases.transition(tone, tone * np.where(t < 16, .4, 1)))
-        paths = []
-        for side, frequency in (("left", 880), ("right", 1320)):
-            x = np.where(t < 16, tone, np.sin(2 * np.pi * frequency * t))
-            paths.append(root / f"{side}-high.wav")
-            sf.write(paths[-1], x, SR, subtype="FLOAT")
-        variants = phrases.split(paths, root / "phrases", {p: dict(prior=p) for p in paths})
-        outputs = variants["phrases"]
+        parts = {name: np.where(t < 16, tone, np.sin(2 * np.pi * frequency * t)).astype("float32")
+                 for name, frequency in (("left-high", 880), ("right-high", 1320))}
+        masks = phrases.partitions(parts)
+        outputs = dict(phrases.split(parts, masks))
         self.assertEqual(len(outputs), 4)
-        for a, b in zip(outputs, variants["partition"], strict=True):
-            np.testing.assert_array_equal(sf.read(a)[0], sf.read(b)[0])
-        for path in paths:
-            a, b = [sf.read(p)[0] for p in outputs if p.stem.startswith(path.stem)]
-            np.testing.assert_allclose(a+b, sf.read(path)[0], atol=1e-6)
+        for name, original in parts.items():
+            a, b = outputs[name + "-1"], outputs[name + "-2"]
+            np.testing.assert_allclose(a+b, original, atol=1e-6)
             self.assertLess(min(abs(a[SR:2*SR]).max(), abs(b[SR:2*SR]).max()), .01)
 
     def test_prominent_sustained_phrase_beats_loud_overlapping_burst(self):

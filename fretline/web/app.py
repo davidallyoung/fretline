@@ -182,9 +182,7 @@ def codex_stem(key):
     if not isinstance(data, dict) or data.get("sendStem") is not True or "startMs" in data or "endMs" in data:
         abort(400, "Confirm sending the full guitar stem to Codex.")
     part = data.get("part")
-    if not isinstance(part, str) or part not in track.stems or not (
-            part in {"guitar", "electric-guitar", "acoustic-guitar", "left", "center", "right"}
-            or track.stems[part].get("primary")):
+    if not isinstance(part, str) or not track.stems.get(part, {}).get("codexSessions"):
         abort(400, "Select a guitar stem.")
     channel = data.get("channel")
     if channel not in ("both", "0", "1"):

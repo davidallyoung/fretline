@@ -12,7 +12,7 @@ from fretline.audio.io import describe
 from fretline.separation.pipeline import STEMS, separate
 from fretline.separation.parts import studio
 from fretline.tablature.fingering import FRETS, assign
-from fretline.transcription import rhythm, tonality
+from fretline.transcription import codex, rhythm, tonality
 from fretline.transcription.detection import detect
 
 logger = logging.getLogger(__name__)
@@ -51,6 +51,9 @@ class Track:
         self.stems = {name: describe(self.part_path(name))
                       for name in STEMS if self.part_path(name).is_file()}
         self.stems.update(studio.catalog(self.directory))
+        for name, info in self.stems.items():
+            if info.get("primary") or name in {"guitar", "electric-guitar", "acoustic-guitar", "left", "center", "right"}:
+                info["codexSessions"] = codex.section_count(info["duration"] * 1000)
 
     def ready(self, tab=None):
         versions = {"mega": self.stems} if self.stems else {}

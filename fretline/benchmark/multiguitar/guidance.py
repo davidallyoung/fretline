@@ -6,7 +6,41 @@ import numpy as np
 import soundfile as sf
 
 from fretline.audio import SR
+from fretline.separation.parts import phrases, templates
 from .metrics import sdr
+
+
+def rock(stems, folder, guides):
+    """Save the two studio estimates plus the unsplit signals and negative controls."""
+    routes = {key: [] for key in ("continuity", "guided", "partition", "phrases")}
+    prepared = templates.prepare(stems)
+    if prepared is None:
+        return routes
+    original, examples, guided = prepared
+    masks = phrases.partitions(original)
+
+    def save(route, name, samples):
+        path = folder / route / f"{name}.wav"
+        path.parent.mkdir(exist_ok=True, parents=True)
+        sf.write(path, samples, SR, subtype="FLOAT")
+        return path
+
+    for control in ("neutral", "swapped"):
+        for name, samples in guided(control=control).items():
+            save(control, name, samples)
+    for route, variant, parts in (("continuity", "partition", original), ("guided", "phrases", guided())):
+        paths = {name: save(route, name, x) for name, x in parts.items()}
+        routes[route] = list(paths.values())
+        for name, x in phrases.split(parts, masks):
+            routes[variant].append(paths[name] if name in paths else save(variant, name, x))
+        if route == "guided":
+            for name, path in paths.items():
+                prior = folder / "continuity" / path.name
+                guides[path] = dict(source=prior, prior=prior, control=folder / "swapped" / path.name,
+                                    neutral=folder / "neutral" / path.name,
+                                    examples=[examples[name]] if name in examples else [],
+                                    applied=not np.array_equal(parts[name], original[name]))
+    return routes
 
 
 def correlations(gram):

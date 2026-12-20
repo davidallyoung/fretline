@@ -1,11 +1,11 @@
 """Recover or suppress energy by matching each part to a clean excerpt from itself."""
+from functools import partial
+
 import numpy as np
 from scipy.fft import rfft
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d, uniform_filter1d
 from scipy.signal import oaconvolve, stft
 from scipy.special import expit
-
-import soundfile as sf
 
 from fretline.audio import SR
 from . import sections
@@ -136,37 +136,19 @@ def refine(stereo, center, prior, high, narrow, shapes, *, control=None):
     return parts
 
 
-def outputs(stems, folder, guides, *, controls=True):
-    """Use only the original electric stem and estimates derived from it."""
-    routes = {"continuity": [], "guided": []}
+def prepare(stems):
+    """Return the base estimates, their examples and a filter fitted to this recording."""
     if not (stems / "electric-guitar.wav").exists():
-        return routes
+        return
     stereo, positions = sections.load(stems)
-    parts = dict(sections.estimates(stereo, positions, follow=True))
+    weights = sections.masks(stereo)
+    parts = dict(sections.estimates(stereo, positions, weights, follow=True))
     if not parts:
-        return routes
-    high, narrow = sections.masks(stereo)
+        return
+    high, narrow = weights
     if "center-backing" in parts:
         narrow = np.maximum(narrow, sections.continuity.lead_in(stereo, high, STEP))
-    center = positions.get("center")
-    if center is None:
-        center = np.zeros_like(high)
+    center = positions.get("center", 0)
     chosen = choose(parts)
     shapes = {name: template(parts[name], q) for name, q in chosen.items()}
-    for route in (("continuity", "neutral", "swapped", "guided") if controls else routes):
-        destination = folder / route
-        destination.mkdir()
-        audio = parts if route == "continuity" else refine(
-            stereo, center, parts, high, narrow, shapes, control=route)
-        for name, samples in audio.items():
-            path = destination / f"{name}.wav"
-            sf.write(path, samples, SR, subtype="FLOAT")
-            if route in routes:
-                routes[route].append(path)
-            if route == "guided":
-                prior = folder / "continuity" / path.name
-                guides[path] = dict(source=prior, prior=prior, control=folder / "swapped" / path.name,
-                                    neutral=folder / "neutral" / path.name,
-                                    examples=[chosen[name]] if name in chosen else [],
-                                    applied=not np.array_equal(samples, parts[name]))
-    return routes
+    return parts, chosen, partial(refine, stereo, center, parts, high, narrow, shapes)

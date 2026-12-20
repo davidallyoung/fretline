@@ -61,9 +61,8 @@ def masks(stereo):
     return tuple(np.interp(samples, clock, weight).astype("float32") for weight in (high, narrow))
 
 
-def estimates(stereo, positions, *, follow=False):
+def estimates(stereo, positions, weights, *, follow=False):
     """Use only the stereo electric stem and its spatial estimates."""
-    weights = masks(stereo)
     if weights is None:
         return
     high, narrow = weights
@@ -126,6 +125,7 @@ def render(cached, output, *, follow=False):
         destination = output / folder.parent.name
         destination.mkdir()
         if (folder / "electric-guitar.wav").is_file():
-            for name, audio in estimates(*load(folder), follow=follow):
+            stereo, positions = load(folder)
+            for name, audio in estimates(stereo, positions, masks(stereo), follow=follow):
                 sf.write(destination / f"{name}.wav", np.repeat(audio[:, None], 2, axis=1),
                          SR, subtype="FLOAT")

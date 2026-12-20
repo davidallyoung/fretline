@@ -10,7 +10,8 @@ import soundfile as sf
 
 from fretline.audio import SR
 from fretline.benchmark import cli
-from fretline.separation.parts import continuity, templates
+from fretline.benchmark.multiguitar import guidance
+from fretline.separation.parts import continuity
 from fretline.separation.spatial import split_spatial
 
 
@@ -58,7 +59,7 @@ class SectionTests(unittest.TestCase):
         self.soft[self.change] = self.loud[self.change]
         original = self.render(self.soft)
         guides = {}
-        routes = templates.outputs(self.mega, self.root, guides)
+        routes = guidance.rock(self.mega, self.root, guides)
         self.assertEqual(set(routes["guided"]), set(guides))
         self.assertEqual(set(original), {p.stem for p in guides})
         for path, item in guides.items():

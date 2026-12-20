@@ -12,7 +12,7 @@ class CodexRouteTests(TestCase):
     def setUp(self):
         self.client = app.test_client()
         self.track = Track("test", Path("test"))
-        self.track.stems = {"guitar-left-high": {"primary": "guitar-left-high"}, "drums": {}}
+        self.track.stems = {"guitar-left-high": {"codexSessions": 2}, "drums": {}}
         self.track.ready()
         self.enterContext(patch.dict(tracks, test=self.track))
         self.worker = self.enterContext(patch("fretline.web.app.worker"))

@@ -43,7 +43,7 @@ class CodexTests(unittest.TestCase):
         x[:, 1] = self.samples
         path = self.stem(x)
         answer = "[[10,42,6,0],[25,47,5,0],[210,44,6,2],[950,43,6,1]]"
-        with patch.object(codex, "_request", return_value=(answer, "model")) as request:
+        with patch.object(codex, "request", return_value=(answer, "model")) as request:
             silent = codex.StemJob(path, "0", standard, 2)
             silent.run()
             self.assertIn("error", silent.status)
@@ -71,7 +71,7 @@ class CodexTests(unittest.TestCase):
         audio = np.zeros(42 * SR)
         audio[:SR] = audio[-SR:] = self.samples
         path = self.stem(audio)
-        with patch.object(codex, "_request", side_effect=[
+        with patch.object(codex, "request", side_effect=[
                 ("[[0,40,6,0]]", "model"), ("[[14400,47,5,2]]", "model")]) as request:
             job = codex.StemJob(path, "both", standard, 0)
             job.run()
@@ -94,7 +94,7 @@ class CodexTests(unittest.TestCase):
     def test_reconcile_seam_jitter_in_both_directions(self):
         path = self.stem(np.tile(self.samples, 28))
         for delta in (10, -10):
-            with patch.object(codex, "_request", side_effect=[
+            with patch.object(codex, "request", side_effect=[
                     (f"[[100,40,6,0],[{14000+delta},45,5,0]]", "model"),
                     (f"[[{500-delta},45,5,0],[780,46,5,1]]", "model")]):
                 job = codex.StemJob(path, "both", standard, 0)
@@ -112,12 +112,12 @@ class CodexTests(unittest.TestCase):
             job.stop.set()
             return "[[200,40,6,0]]", "model"
 
-        with patch.object(codex, "_request", side_effect=stop):
+        with patch.object(codex, "request", side_effect=stop):
             job.run()
         self.assertEqual(job.status, {"stopped": True, "resumable": True})
         self.assertFalse(codex.StemJob(path, "both", standard, 1, job).sections)
         resumed = codex.StemJob(path, "both", standard, 0, job)
-        with patch.object(codex, "_request", return_value=("[]", "model")) as request:
+        with patch.object(codex, "request", return_value=("[]", "model")) as request:
             resumed.run()
         request.assert_called_once()
         self.assertEqual(resumed.status["groups"][0]["time"], .2)
@@ -146,7 +146,7 @@ class CodexTests(unittest.TestCase):
     def test_parallel_results_match_serial_when_first_finishes_last(self):
         path = self.marked_stem(3)
         serial = codex.StemJob(path, "both", standard, 0)
-        with patch.object(codex, "_request", self.impulse_reply):
+        with patch.object(codex, "request", self.impulse_reply):
             serial.run()
         parallel = codex.StemJob(path, "both", standard, 0, workers=2)
         third_started = Event()
@@ -160,7 +160,7 @@ class CodexTests(unittest.TestCase):
                 third_started.set()
             return self.impulse_reply(samples, prompt)
 
-        with patch.object(codex, "_request", reply):
+        with patch.object(codex, "request", reply):
             parallel.run()
         self.assertEqual(progress[0]["completed"], 1)
         self.assertEqual(progress[0]["total"], 3)
@@ -179,13 +179,13 @@ class CodexTests(unittest.TestCase):
             self.assertTrue(job.stop.wait(5))
             return self.impulse_reply(samples, prompt)
 
-        with patch.object(codex, "_request", side_effect=fail_first) as requests:
+        with patch.object(codex, "request", side_effect=fail_first) as requests:
             job.run()
         self.assertEqual(requests.call_count, 2)
         self.assertEqual(job.status, {"error": "Section failed", "resumable": True})
         self.assertEqual(set(job.sections), {1})
         resumed = codex.StemJob(path, "both", standard, 0, job, workers=1)
-        with patch.object(codex, "_request", side_effect=self.impulse_reply) as requests:
+        with patch.object(codex, "request", side_effect=self.impulse_reply) as requests:
             resumed.run()
         self.assertEqual(requests.call_count, 2)
         self.assertEqual([g["time"] for g in resumed.status["groups"]], [1., 16., 31.])
@@ -199,7 +199,7 @@ class CodexTests(unittest.TestCase):
             started.wait()
             return self.impulse_reply(samples, prompt)
 
-        with patch.object(codex, "_request", side_effect=stop) as requests:
+        with patch.object(codex, "request", side_effect=stop) as requests:
             job.run()
         self.assertEqual(requests.call_count, 3)
         self.assertEqual(set(job.sections), {0, 1, 2})

@@ -2,9 +2,7 @@
 import numpy as np
 from scipy.cluster.vq import kmeans2
 from scipy.ndimage import gaussian_filter1d
-import soundfile as sf
 
-from fretline.audio import SR
 from . import templates
 
 
@@ -39,31 +37,28 @@ def transition(left, right):
     return templates.interpolate(gaussian_filter1d(labels.astype("float32"), 2), len(left))
 
 
-def split(paths, folder, guides):
-    """Apply the same partition to the original and guided signals for comparison."""
-    output = {path.stem: path for path in paths}
-    baseline = {p.stem: guides[p]["prior"] for p in paths}
+def partitions(parts):
+    """Choose cuts once, before guidance changes the gain of either side."""
+    masks = {}
     for tone in ("high", "low"):
-        pair = [f"{side}-{tone}" for side in ("left", "right")]
-        if not all(name in output for name in pair):
+        left, right = f"left-{tone}", f"right-{tone}"
+        if left not in parts or right not in parts:
             continue
-        # Compute the partition before any gain changes caused by matching.
-        prior = [sf.read(baseline[name], dtype="float32")[0] for name in pair]
-        mask = transition(*prior)
+        mask = transition(parts[left], parts[right])
         if mask is None:
             continue
-        for name, original in zip(pair, prior):
-            parts = (original * (1-mask), original * mask)
-            if min(np.sum(p**2) for p in parts) <= .05 * np.sum(original**2):
-                continue
-            sound = sf.read(output[name], dtype="float32")[0]
-            for files, directory, sounds in (
-                    (output, folder, (sound * (1-mask), sound * mask)),
-                    (baseline, folder / "prior", parts)):
-                directory.mkdir(exist_ok=True)
-                del files[name]
-                for i, part in enumerate(sounds, 1):
-                    key = f"{name}-{i}"
-                    files[key] = directory / f"{key}.wav"
-                    sf.write(files[key], part, SR, subtype="FLOAT")
-    return {"partition": list(baseline.values()), "phrases": list(output.values())}
+        for name in (left, right):
+            x = parts[name]
+            if min(np.sum((x * m)**2) for m in (mask, 1-mask)) > .05 * np.sum(x**2):
+                masks[name] = mask
+    return masks
+
+
+def split(parts, masks):
+    """Keep unsplit outputs first so equal-scoring benchmark assignments are stable."""
+    for name, x in parts.items():
+        if name not in masks:
+            yield name, x
+    for name, mask in masks.items():
+        yield name + "-1", parts[name] * (1-mask)
+        yield name + "-2", parts[name] * mask

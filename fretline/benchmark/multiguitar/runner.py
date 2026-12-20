@@ -188,8 +188,7 @@ def run(manifest, out, *, cached=None, external=None, threshold=.5, subset="dev"
             stems = cached / key / "mega"
             if (stems / "mix.sha256").read_text(encoding="ascii").strip() != digest(mix):
                 raise ValueError("Cached separation belongs to a different mix")
-            routes = templates.outputs(stems, folder, guides)
-            routes.update(phrases.split(routes["guided"], folder / "phrases", guides))
+            routes = guidance.rock(stems, folder, guides)
             run["source"] = "guided from cached Mega"
         else:
             routes = outputs(mix, folder, cached / key / "mega" if cached else None,

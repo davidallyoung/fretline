@@ -5,6 +5,7 @@ Both conditions send data online. Results omit the input path, waveform and tran
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from hashlib import file_digest, sha256
 from itertools import accumulate
 import json
@@ -12,84 +13,18 @@ from math import ceil
 from pathlib import Path
 from threading import Lock
 from time import perf_counter
-from types import SimpleNamespace
 
-import numpy as np
 import soundfile as sf
 
 from fretline.audio import SR
 from fretline.benchmark.scoring.notes import match
 from fretline.transcription import codex
-
-
-class _Trial:
-    """Observe the studio's JSONL protocol and vary only the experimental inputs."""
-
-    def __init__(self, proc, result):
-        self.proc = proc
-        self.result = result
-        self.thread_request = None
-        self.tool_calls = set()
-
-    def write(self, line):
-        data = json.loads(line)
-        method = data.get("method")
-        if method == "thread/start":
-            self.thread_request = data["id"]
-            params = data["params"]
-            params["model"] = self.result["requested_model"]
-            params.setdefault("config", {})["model_reasoning_effort"] = self.result["requested_effort"]
-        elif method == "turn/start":
-            params = data["params"]
-            if not self.result["audio"]:
-                params["input"] = [item for item in params["input"] if item["type"] == "text"]
-            self.turn_start = perf_counter()
-        elif "result" in data and data.get("id") in self.tool_calls:
-            self.tool_calls.remove(data["id"])
-            if not data["result"]["success"]:
-                self.result["failed_calls"] += 1
-        self.proc.stdin.write(json.dumps(data) + "\n")
-
-    def flush(self):
-        self.proc.stdin.flush()
-
-    def responses(self):
-        for line in self.proc.stdout:
-            data = json.loads(line)
-            method = data.get("method")
-            params = data.get("params", {})
-            if not method and "result" in data and data.get("id") == self.thread_request:
-                result = data["result"]
-                for field, key in (("model", "model"), ("effort", "reasoningEffort")):
-                    self.result[field] = result.get(key)
-                for field in ("model", "effort"):
-                    if self.result[field] != self.result["requested_" + field]:
-                        raise codex.PassageError(f"Codex resolved a different {field}. Trial skipped.")
-            elif method == "thread/tokenUsage/updated":
-                usage = params.get("tokenUsage") or {}
-                if usage.get("total") is not None:
-                    # Each event already counts earlier tool rounds in this thread.
-                    self.result["usage"] = usage["total"]
-            elif method == "item/tool/call":
-                self.result["calls"] += 1
-                self.tool_calls.add(data["id"])
-                counts = self.result["tool_counts"]
-                name = params["tool"]
-                counts[name] = counts.get(name, 0) + 1
-            elif method == "turn/completed":
-                self.result["turn_elapsed"] = perf_counter() - self.turn_start
-            yield line
-
-    def transcribe(self, room, samples, prompt):
-        # Reuse the studio's isolated thread, numeric-only allowlist, audio encoding
-        # and limits. All overrides are local to this process, even in parallel runs.
-        streams = SimpleNamespace(stdin=self, stdout=self.responses())
-        return codex._session(streams, room, samples, prompt)
+from .overlap import extras
 
 
 def _request(samples, prompt, result):
-    with codex._server() as (proc, room):
-        return _Trial(proc, result).transcribe(room, samples, prompt)
+    return codex.request(samples, prompt, model=result["requested_model"],
+                         effort=result["requested_effort"], audio=result["audio"], stats=result)
 
 
 def _record(model, effort, audio):
@@ -106,21 +41,12 @@ def run(path, tuning, model, effort, audio=True):
             duration = ceil(source.frames * 1000 / source.samplerate)
             if source.samplerate != SR or not 500 <= duration <= codex.MAX_MS:
                 raise codex.PassageError("Expected a 44.1 kHz excerpt of 0.5 to 15 seconds.")
-            samples = source.read(always_2d=True).mean(axis=1)
-        peak = np.max(abs(samples))
-        if not np.isfinite(peak):
-            raise codex.PassageError("Nonfinite audio.")
-        if peak < .0001:
-            result.update(groups=[], skipped="silence")
-        else:
-            prompt = codex.PROMPT.format(opens=list(tuning), highest=codex.FRETS, ms=duration)
-            if not audio:
-                prompt = prompt.replace("the attached audio and your\nown measurements of it",
-                                        "your numerical measurement tools on the recording")
-            answer, actual = _request(samples * (.9 / peak), prompt, result)
-            if actual != result["model"]:
-                raise codex.PassageError("Inconsistent model response.")
-            result["groups"] = codex._groups(answer, 0, duration, tuning, 0)
+            window = (0, duration, 0, duration)
+            groups, actual = codex.transcribe_section(source, "both", tuning, 0, window,
+                                                      partial(_request, result=result), audio=audio)
+            result["groups"] = groups
+            if actual is None:
+                result["skipped"] = "silence"
     except codex.PassageError as exc:
         result["error"] = str(exc)
     except (OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
@@ -169,12 +95,7 @@ def _score(reference, result):
         score["position_hits"] = sum(all(expected[i][k] == notes[j][k] for k in ("string", "fret"))
                                      for i, j in pairs.items())
     if "other" in reference:
-        def near(n, events, limit):
-            return any(e["pitch"] == n["pitch"] and abs(e["start"] - n["start"]) <= limit + 1e-10
-                       for e in events)
-        used = set(pairs.values())
-        score["other_only"] = sum(j not in used and near(n, reference["other"], .05)
-                                  and not near(n, expected, .1) for j, n in enumerate(notes))
+        score["other_only"] = sum(flag for _, flag in extras(expected, notes, pairs, reference["other"]))
     return score
 
 
@@ -253,7 +174,7 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--model", required=True)
-    parser.add_argument("--effort", required=True, choices=("low", "medium", "high", "xhigh", "max"))
+    parser.add_argument("--effort", required=True, choices=codex.EFFORTS)
     parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=1)
     parser.add_argument("--paired-sections", action="store_true",
                         help="Run each complete WAV twice, serially and with --workers active sections.")

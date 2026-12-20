@@ -1,4 +1,5 @@
 """Offline protocol tests. These trials never start the CLI or use a model."""
+from contextlib import nullcontext
 from io import StringIO
 import hashlib
 import json
@@ -22,13 +23,13 @@ class EffortTests(unittest.TestCase):
         self.wav = folder / "private-song.wav"
         sf.write(self.wav, np.sin(2 * np.pi * 110 * np.arange(SR) / SR), SR)
         self.tuning = [40, 45, 50, 55, 59, 64]
-        self.request = self.enterContext(patch.object(effort, "_request", side_effect=self.fake_request))
+        self.request = self.enterContext(patch.object(effort.codex, "_server", side_effect=self.fake_server))
         self.model = "requested"
         self.level = "low"
         self.answer = "[[100,45,5,0]]"
         self.stdin = StringIO()
 
-    def fake_request(self, samples, prompt, result):
+    def fake_server(self):
         messages = [
             dict(id=1, result={}),
             dict(id=2, result=dict(thread=dict(id="test"), model=self.model, reasoningEffort=self.level)),
@@ -42,7 +43,7 @@ class EffortTests(unittest.TestCase):
             dict(method="turn/completed", params=dict(turn=dict(status="completed"))),
         ]
         proc = SimpleNamespace(stdin=self.stdin, stdout=map(json.dumps, messages))
-        return effort._Trial(proc, result).transcribe("empty", samples, prompt)
+        return nullcontext((proc, "empty"))
 
     def trial(self, audio=True):
         record = effort.run(self.wav, self.tuning, "requested", "low", audio)
@@ -70,7 +71,9 @@ class EffortTests(unittest.TestCase):
         self.assertEqual(result["groups"][0]["notes"][0]["pitch"], 45)
 
     def test_measurements_only_omits_waveform_and_private_title(self):
-        result, sent = self.trial(audio=False)
+        with patch.object(effort.codex, "_audio_input") as encode:
+            result, sent = self.trial(audio=False)
+        encode.assert_not_called()
         self.assertNotIn("error", result)
         items = sent[3]["params"]["input"]
         self.assertEqual([item["type"] for item in items], ["text"])
@@ -124,12 +127,12 @@ class EffortTests(unittest.TestCase):
         both_active = Barrier(2, timeout=5)
 
         def answer(samples, prompt, result):
-            if self.request.call_count > 2:
+            if request.call_count > 2:
                 both_active.wait()
             ms = round(int(np.argmax(samples)) * 1000 / SR)
             return json.dumps([[ms, 40, 6, 0]]), "requested"
 
-        self.request.side_effect = answer
+        request = self.enterContext(patch.object(effort, "_request", side_effect=answer))
         output = manifest.with_name("paired.json")
         with patch("sys.argv", ["effort", str(manifest), str(output), "--model", "requested",
                                 "--effort", "low", "--send-audio", "--paired-sections", "--workers", "2"]), \
@@ -137,7 +140,7 @@ class EffortTests(unittest.TestCase):
             effort.main()
         self.assertIn("1/1 pairs comparable", log.getvalue())
         pair = json.loads(output.read_text())["clips"][self.wav.stem]
-        self.assertEqual(self.request.call_count, 4)
+        self.assertEqual(request.call_count, 4)
         self.assertTrue(pair["matched"])
         self.assertEqual(pair["1"]["peak"], 1)
         self.assertEqual(pair["2"]["peak"], 2)

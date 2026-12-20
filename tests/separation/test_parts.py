@@ -56,6 +56,8 @@ class StudioGuitarTests(unittest.TestCase):
         restored = Track("current", self.folder)
         restored.collect()
         self.assertEqual(restored.stems, track.stems)
+        for stem in restored.stems.values():
+            self.assertEqual(stem["codexSessions"], 2)
         self.assertEqual(sum(k == v.get("primary") for k, v in track.stems.items()), 4)
         with patch("fretline.tracks.detect", return_value=[]) as detect:
             for part in ("guitar-left-high", "guided-left-high", "guitar-left-high"):
