@@ -1,0 +1,326 @@
+[
+  {
+    "id": "evening",
+    "directory": "08 An Evening To Myself",
+    "files": {
+      "bass.wav": {
+        "offset": 3402351242,
+        "length": 29827546,
+        "size": 38509096,
+        "sha256": "bb72a3566fb17d9bf31b521f7bdd31c23ef3c8bfe703760636d3afaec7184bf9"
+      },
+      "bass_lo.wav": {
+        "offset": 3432178913,
+        "length": 9775977,
+        "size": 38509096,
+        "sha256": "f0e591659abf46d0b3645e2c37de252f147a81b4a06a2f7ac0b75c5d733c70f0"
+      },
+      "drums_kick.wav": {
+        "offset": 3441955018,
+        "length": 14337146,
+        "size": 38509096,
+        "sha256": "4c8335876c510284d8ff1e56e661bc3a5fa2496cc19229a984d55dca51b48e87"
+      },
+      "drums_outro_kick_rim.wav": {
+        "offset": 3456292302,
+        "length": 10398945,
+        "size": 38509096,
+        "sha256": "e36c0c2d34f27529824299530b6340e966c8c585a0a0720fa49ac20afcd16b45"
+      },
+      "drums_outro_kit.wav": {
+        "offset": 3466691380,
+        "length": 9591477,
+        "size": 38509096,
+        "sha256": "29eb9606bea3e664109bb02ec66007a6888df7bb5733b402da208865f35d75c8"
+      },
+      "drums_outro_overheads.wav": {
+        "offset": 3476282996,
+        "length": 9811550,
+        "size": 38509096,
+        "sha256": "35e2de52724b5c080aaa539c9c5f27cc481f62028fb0f527c8a13d616fc9705c"
+      },
+      "drums_overheads.wav": {
+        "offset": 3486094679,
+        "length": 29032865,
+        "size": 38509096,
+        "sha256": "772e61804821a873a5c31a78e61f194f3a9a1a27e93eca1a138a3184ed88fc25"
+      },
+      "drums_snare_1.wav": {
+        "offset": 3515127675,
+        "length": 22587703,
+        "size": 38509096,
+        "sha256": "f8f1df1ae39e65aa37f3d125f40f1d82d97842cd91ab02838adfb32963dbdff5"
+      },
+      "drums_snare_2.wav": {
+        "offset": 3537715509,
+        "length": 17950548,
+        "size": 38509096,
+        "sha256": "54fd233d2c6cfd884d1034faf74477094ca2e8924f1453f67ff8a801a77720f4"
+      },
+      "drums_toms.wav": {
+        "offset": 3555666185,
+        "length": 7806502,
+        "size": 38509096,
+        "sha256": "6bd0b4fbf574ace7c81d04fc04ac0496d89038d8b622ec76461a3818296b0109"
+      },
+      "guitar_electric_heavy_l.wav": {
+        "offset": 3563472828,
+        "length": 12798130,
+        "size": 38509096,
+        "sha256": "4afa0db3cccce6dffcd951996e0ffbcf1d15a6549ae8a12d3683dd1e20f0ead2"
+      },
+      "guitar_electric_heavy_r.wav": {
+        "offset": 3576271099,
+        "length": 12655444,
+        "size": 38509096,
+        "sha256": "d9c79fcfcf67b847109f223ff458047fcbe09a89ea919633bbd3fa8491ca8e73"
+      },
+      "guitar_electric_intro.wav": {
+        "offset": 3588926682,
+        "length": 8800063,
+        "size": 38509096,
+        "sha256": "210a89adf264100b967e45ec4dc76e18bf42c75bb4171f863c94352f0cdec194"
+      },
+      "guitar_electric_intro_lo.wav": {
+        "offset": 3597726887,
+        "length": 8117703,
+        "size": 38509096,
+        "sha256": "487843f8677ea6e00026015dec704b6ed57585db339f424f9e6018186f3cfcec"
+      },
+      "guitar_electric_l.wav": {
+        "offset": 3605844725,
+        "length": 24187191,
+        "size": 38509096,
+        "sha256": "ce18d3d6ace2f034d95c0c091a07c13fd405f971657229a61cbfa26c9c60253d"
+      },
+      "guitar_electric_lead.wav": {
+        "offset": 3630032054,
+        "length": 13143389,
+        "size": 38509096,
+        "sha256": "705464d7e034a5fe1b1cc8e8c9e703e74aa4ce1b41e255f232d2d44281b51044"
+      },
+      "guitar_electric_outro_lead.wav": {
+        "offset": 3643175587,
+        "length": 11298840,
+        "size": 38509096,
+        "sha256": "a494c2482e8af6c984bd8f5cf81213c293b9bd7decd90492a760953d1dcd3666"
+      },
+      "guitar_electric_outro_rhythm.wav": {
+        "offset": 3654474573,
+        "length": 11355968,
+        "size": 38509096,
+        "sha256": "80d49c3cc50558afc2378b89b65818b5ff6281d3c0e8d8561d5a047a8c198240"
+      },
+      "guitar_electric_r.wav": {
+        "offset": 3665830676,
+        "length": 24293444,
+        "size": 38509096,
+        "sha256": "fea143daf81651e90e226d6a3831c010e7463e50239bd30a93b4b2007db450be"
+      },
+      "guitar_electric_rhythm.wav": {
+        "offset": 3690124260,
+        "length": 21825120,
+        "size": 38509096,
+        "sha256": "8858606bd840eb082610e2565ec5cef752873cdb201a73922c24d4b924ac0479"
+      },
+      "keys_organ.wav": {
+        "offset": 3711949508,
+        "length": 14923511,
+        "size": 38509096,
+        "sha256": "864d9855afa6dae7bcb30a054cd415d847a4cb0b1aedae688f70279fdd20335a"
+      },
+      "keys_organ_outro.wav": {
+        "offset": 3726873153,
+        "length": 10093706,
+        "size": 38509096,
+        "sha256": "78e19c98088fe1f9a87cb264de13e0d80810946ee81eac77a7a44cc54e2a5814"
+      },
+      "vox_lead.wav": {
+        "offset": 3736966985,
+        "length": 22815244,
+        "size": 38509096,
+        "sha256": "d6e70a82582864a63322a61e41e398575aeb89bc9780daf2402587401caafc76"
+      }
+    }
+  },
+  {
+    "id": "light",
+    "directory": "06 Let The Light In",
+    "files": {
+      "bass.wav": {
+        "offset": 2393218972,
+        "length": 19463836,
+        "size": 39776332,
+        "sha256": "ec78def3ad5aeffc77e27ad6539be7490c304b1f6ab76cafede914b7ea581631"
+      },
+      "drums_kick.wav": {
+        "offset": 2412682932,
+        "length": 20399395,
+        "size": 39776332,
+        "sha256": "d11ffab80f730e49270e355f7dc06ae4f7cc681a5ff353014f9936e4fb9b4e58"
+      },
+      "drums_overheads.wav": {
+        "offset": 2433082456,
+        "length": 29085022,
+        "size": 39776332,
+        "sha256": "66398f5f1492b73b8eec6141564a2ad676ea8efd3d6c29e5bf0035250fd872bf"
+      },
+      "drums_ride.wav": {
+        "offset": 2462167602,
+        "length": 14852100,
+        "size": 39776332,
+        "sha256": "b6710eb76ca60ff982f9d911b19ae0e528604a8c649feb213a3b19637ad7bbb3"
+      },
+      "drums_rim.wav": {
+        "offset": 2477019825,
+        "length": 17086698,
+        "size": 39776332,
+        "sha256": "070c79c77d07f5c1a2645a81718a64c27538120474dbbfd9497e74a7433a1cab"
+      },
+      "drums_snare.wav": {
+        "offset": 2494106648,
+        "length": 14361602,
+        "size": 39776332,
+        "sha256": "86c390c2f545aa16af71c0a1cecc74d6c8d13066ddecbf3319e91b171969ab8c"
+      },
+      "drums_snare_2.wav": {
+        "offset": 2508468377,
+        "length": 15086074,
+        "size": 39776332,
+        "sha256": "8d34630b749f202d42f64b29f91c5a059e40e9e415cafc98594f16a2ab380df0"
+      },
+      "guitar_electric_intro.wav": {
+        "offset": 2523554586,
+        "length": 14639306,
+        "size": 39776332,
+        "sha256": "9bfa608f025a9e40a2aa39458660371ebea0cb42eaeea9fcbeb8fad8a4f21eef"
+      },
+      "guitar_electric_rhythm_l.wav": {
+        "offset": 2538194030,
+        "length": 29846498,
+        "size": 39776332,
+        "sha256": "541449fb6705b32749ee4622d6c8322ea069c08642214dd767cccfc6e7d9826f"
+      },
+      "guitar_electric_rhythm_r.wav": {
+        "offset": 2568040666,
+        "length": 29902808,
+        "size": 39776332,
+        "sha256": "ab02241eb8db4a8c34132fe49fd09ba1e0ccfb8aed4341b646697ddc64dd656b"
+      },
+      "guitar_electric_solo_c.wav": {
+        "offset": 2597943610,
+        "length": 12177688,
+        "size": 39776332,
+        "sha256": "c1bd530768244620289b150dfc3f6ae56eb67617aa1c00fe9b2293b85ebef4ce"
+      },
+      "guitar_electric_solo_harmony.wav": {
+        "offset": 2610121440,
+        "length": 10559671,
+        "size": 39776332,
+        "sha256": "7e86b519b73e57eb769b3e68d1eb90d6ce7c94fd94a1b11d3d845552ceea2977"
+      },
+      "guitar_electric_solo_l.wav": {
+        "offset": 2620681247,
+        "length": 12098011,
+        "size": 39776332,
+        "sha256": "89b9c17c884b97de99a807d15ec4005fe6b18772e35a237aa0658c623105098e"
+      },
+      "guitar_electric_solo_r.wav": {
+        "offset": 2632779394,
+        "length": 12095740,
+        "size": 39776332,
+        "sha256": "3eeaf15f65742f45d1332caa1b2ff3adaafcff552f3b3f198caa7f2757c7f35f"
+      },
+      "guitar_electric_strummed.wav": {
+        "offset": 2644875272,
+        "length": 21796194,
+        "size": 39776332,
+        "sha256": "3f00be0ec3ea415e6ceb3f6f0e7ccfbfe7ff5211b06039d3bccc20c79a6c9b85"
+      },
+      "keys_synth_l.wav": {
+        "offset": 2666671592,
+        "length": 16731511,
+        "size": 39776332,
+        "sha256": "9447a6e2457dc1644f9bc3c6e72c314c81b722d5460050a37e1c1348d4b4f361"
+      },
+      "keys_synth_outro.wav": {
+        "offset": 2683403233,
+        "length": 8839269,
+        "size": 39776332,
+        "sha256": "26ad3e41d703a668153500f37b51dc194cd4e89b4164667e084800046bc64e0e"
+      },
+      "keys_synth_r.wav": {
+        "offset": 2692242628,
+        "length": 17698233,
+        "size": 39776332,
+        "sha256": "20193564456fbd8f51886ed7ee9cb880e647dcb58c5b0be01e0b754f853580ef"
+      },
+      "perc_clave.wav": {
+        "offset": 2709940985,
+        "length": 9865420,
+        "size": 39776332,
+        "sha256": "a1008c726347ab1a442db553b791a714291af7f2a0224172a0f48b48003c058c"
+      },
+      "perc_clicks_1.wav": {
+        "offset": 2719806532,
+        "length": 9286575,
+        "size": 39776332,
+        "sha256": "d85b6b41e85e402ea89334311fecad13921f567b20dc708cd0bb7d1daa04d5cc"
+      },
+      "perc_clicks_2.wav": {
+        "offset": 2729093234,
+        "length": 9322866,
+        "size": 39776332,
+        "sha256": "2c9d9d822132bdbaf2c180cd293a5daa70442c52286732c4ea9a1ab16f691c69"
+      },
+      "perc_shaker.wav": {
+        "offset": 2738416225,
+        "length": 15736650,
+        "size": 39776332,
+        "sha256": "6d418b94037f2927b130f322cc84d2489876eefda091ddb966bd8169e98c9780"
+      },
+      "perc_tambourine.wav": {
+        "offset": 2754153004,
+        "length": 22687855,
+        "size": 39776332,
+        "sha256": "e3d336eda1d9d5f1496e76a0f6de994e33018aa31a197e6d607ee870e946d26b"
+      },
+      "vox_backing_c.wav": {
+        "offset": 2776840986,
+        "length": 9659922,
+        "size": 39776332,
+        "sha256": "d64268f1955d5bd3ec3069afa8d15280af5034802f4fc077926d9eca483a21e3"
+      },
+      "vox_backing_hi.wav": {
+        "offset": 2786501036,
+        "length": 11606893,
+        "size": 39776332,
+        "sha256": "ca74e459378bb746edc1ba593d63adc6c742a025476f3cd10092bfeae119aeb9"
+      },
+      "vox_backing_l.wav": {
+        "offset": 2798108056,
+        "length": 16770173,
+        "size": 39776332,
+        "sha256": "41a8ef91b9c0d352b194d548a8a7e43e8a9cae01673ae469b3200f1bd223b560"
+      },
+      "vox_backing_r.wav": {
+        "offset": 2814878356,
+        "length": 16838502,
+        "size": 39776332,
+        "sha256": "fa49118549c16c5a002f8c62b1d62930c9ce0fe4a368faeb29ea7f4aadac2352"
+      },
+      "vox_backing_solo.wav": {
+        "offset": 2831716988,
+        "length": 9442590,
+        "size": 39776332,
+        "sha256": "c49aa5f1b989c187a0f76ed2b99cab64550778f99511adf354faa8d52d15fb28"
+      },
+      "vox_lead.wav": {
+        "offset": 2841159700,
+        "length": 30008296,
+        "size": 39776332,
+        "sha256": "be43ac4ed49583623704dd84a95b0eb4c350975e9877fb81fab46ea7591a4b85"
+      }
+    }
+  }
+]

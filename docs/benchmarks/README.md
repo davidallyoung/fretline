@@ -1,17 +1,24 @@
 # Fretline benchmarks
 
-Choose the question first. The three workflows measure different things and
+Choose the question first. The workflows measure different things and
 produce different reports.
 
 | Question | Guide | Inputs | Output |
 |---|---|---|---|
 | Did a change improve pitch, timing or fingering? | [Passages](passages.md) | Generated phrases or [annotated recordings](real.md) | `run.json` and a replay page. Compare two captures with `compare`. |
 | Can a splitter recover both takes when their stereo positions change? | [Controlled duets](duet.md) | Pairs of EGSet12 takes with drums, four stereo layouts | `scores.json` and a console summary |
+| Can two players be distinguished without panning? | [GuitarDuets](guitarduets.md) | Classical duet mixes with separate audio references | Isolation change, cross-part tab agreement and replay |
 | Does one output follow the same guitar for an entire song? | [Multi-guitar songs](multiguitar.md) | AlbumDB or aligned local multitracks | `run.json`, per-song results and synchronized replay |
+| Can exposed phrases guide separation elsewhere? | [Audio guidance](guidance.md) | AlbumDB and GuitarDuets | Chosen clips, isolation outside the clips, controls and tab comparisons |
+| Do tabs stay on the right guitar during overlap? | [Simultaneous guitars](overlap.md) | Existing AlbumDB and GuitarDuets runs | Tab recovery, two versus three or more active takes, and wrong-track notes |
+| Can a reasoning model transcribe a passage from audio and tuning? | [Blind Codex trials](codex.md) | Anonymous guitar clips and three measurement tools | Timed pitch, string choice, repeatability and a transformed-audio control |
+| How much faster can Codex transcribe a stem at comparable accuracy? | [Reasoning effort and parallel sections](effort.md) | Full Circle, GuitarDuets and rock multitracks | Matched wall time, pitch F1, string choice, competing notes and failures |
 
 **Start with passages** for a quick check without recording downloads. The
 [scoring guide](notes.md) explains note matching and incomplete labels.
 [Other measures](auxiliary.md) cover rhythm, key, click timing and stem quality.
+Try the [section splitter](multiguitar.md#experiment-with-section-changes)
+when different guitar takes occupy the same stereo position in successive sections.
 For separation work, check the duet and song results together. Short passages
 do not reveal a change in guitar identity across sections.
 
@@ -43,9 +50,11 @@ when invoking a benchmark.
     generated/       synthesized phrases and manifest
     real/            annotated takes, mixes and extended manifest
     albumdb/         multitrack recordings and song manifest
+    guitarduets/     classical mixes and paired references
   runs/
     passages/        one folder per capture or comparison
     duet/            controlled scores and preview WAVs
+    guitarduets/     development and held-back mono duets
     multiguitar/     one folder per whole-song evaluation
   estimates/         optional external separator outputs by song ID
   cache/             reusable local computation caches

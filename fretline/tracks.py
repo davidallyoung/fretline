@@ -10,8 +10,9 @@ from fretline.telemetry import cache_lookup, outputs, stage, submit
 from fretline.audio.demo import synthesize
 from fretline.audio.io import describe
 from fretline.separation.pipeline import STEMS, separate
+from fretline.separation.parts import studio
 from fretline.tablature.fingering import FRETS, assign
-from fretline.transcription import rhythm, tonality
+from fretline.transcription import codex, rhythm, tonality
 from fretline.transcription.detection import detect
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,7 @@ class Track:
         self.stems = {}
         self.directory = path / "mega"
         self.events = {}
+        self.codex_job = None
         self.status = {"stage": "Queued", "progress": 0}
 
     def part_path(self, part):
@@ -48,6 +50,10 @@ class Track:
     def collect(self):
         self.stems = {name: describe(self.part_path(name))
                       for name in STEMS if self.part_path(name).is_file()}
+        self.stems.update(studio.catalog(self.directory))
+        for name, info in self.stems.items():
+            if info.get("primary") or name in {"guitar", "electric-guitar", "acoustic-guitar", "left", "center", "right"}:
+                info["codexSessions"] = codex.section_count(info["duration"] * 1000)
 
     def ready(self, tab=None):
         versions = {"mega": self.stems} if self.stems else {}
@@ -60,7 +66,11 @@ class Track:
         with TemporaryDirectory(dir=self.path) as staging:
             work = Path(staging)
             separate(self.mix, work, update)
-            for name in STEMS:
+            parts = []
+            if self.key != "demo" and (work / "electric-guitar.wav").exists():
+                update("Finding individual guitars", 1)
+                parts = studio.render(work)
+            for name in (*STEMS, *parts):
                 wav = work / (name + ".wav")
                 if wav.exists():
                     wav.replace(self.part_path(name))
@@ -70,15 +80,16 @@ class Track:
 
     def make_tab(self, part, channel, tuning, capo, update, threshold, detector="chords", positions=()):
         key = (part, channel, detector)
+        instrument = "electric-guitar" if self.stems.get(part, {}).get("primary") else part
         cache_lookup("notes", key in self.events)
         with stage("notes.detect", detector=detector, cached=key in self.events, channel=channel):
             if key not in self.events:
                 self.events[key] = detect(
                     self.part_path(part), channel, lambda f: update("Detecting notes", f),
-                    detector, part=part)
+                    detector, part=instrument)
         update("Finding fingerings", 1)
         notes = [n for n in self.events[key] if n["confidence"] >= threshold]
-        lead = part == "electric-guitar" or detector == "melody"
+        lead = instrument == "electric-guitar" or detector == "melody"
         with stage("tab.fingering", notes=len(notes)):
             tab = assign(notes, tuning, capo, timed=True, lead=lead, positions=positions)
         tab["unplaced"] = _unplaced(notes, tab["groups"]) if tab["dropped"] else []

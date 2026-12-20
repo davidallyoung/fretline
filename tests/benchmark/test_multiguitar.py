@@ -84,6 +84,29 @@ class GuitarRunTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "aligned"):
             runner.evaluate(self.song, self.base, {"external": [bad]}, .5)
 
+    def test_holdout_uses_a_separate_index_without_dev_annotations(self):
+        index = self.base / "albumdb.json"
+        index.with_name("albumdb_holdout.json").write_text(json.dumps([self.record]))
+        with patch.object(albumdb, "INDEX", index):
+            manifest = albumdb.prepare_album(self.base, holdout=True)
+        song, = json.loads(manifest.read_text())["songs"]
+        self.assertEqual(song["split"], "holdout")
+        self.assertFalse(any("labels" in g for g in song["guitars"]))
+
+    def test_guidance_refuses_stale_mixes_and_reports_abstention(self):
+        cache = self.base / "cache" / "example" / "mega"
+        cache.mkdir(parents=True)
+        stamp = cache / "mix.sha256"
+        stamp.write_text("wrong")
+        with self.assertRaisesRegex(ValueError, "different mix"):
+            runner.run(self.manifest, self.base / "bad", cached=self.base / "cache", guided=True)
+        stamp.write_text(runner.digest(self.base / self.song["mix"]))
+        with patch.object(runner, "detect", return_value=[]):
+            run = runner.run(self.manifest, self.base / "ok", cached=self.base / "cache", guided=True)
+        song, = run["songs"]
+        self.assertEqual(song["guidance"], [])
+        self.assertEqual(song["routes"]["guided"]["summary"]["assigned"], 0)
+
     def test_unverified_labels_and_wrong_positions_are_rejected(self):
         labels = dict(verified=False, precision_ms=50, provenance="test",
                       notes=[dict(pitch=64, start=.2, string=2, fret=0)])

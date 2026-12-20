@@ -1,0 +1,146 @@
+{
+  "demo1/guitar1.wav": {
+    "length": 3683665,
+    "offset": 166821886,
+    "sha256": "fed11dd527b18c20141981303682b4896385aa0f6492217269a01bac8e16eadc",
+    "size": 6086536
+  },
+  "demo1/guitar2.wav": {
+    "length": 3249784,
+    "offset": 159729011,
+    "sha256": "8d272bdf51784bfbd68eaaf810d3acd1d36de0dae6608f4517273f84e13e085a",
+    "size": 6086536
+  },
+  "demo1/mix.wav": {
+    "length": 3842901,
+    "offset": 162978888,
+    "sha256": "435e0d17510b07a075603d82ee27b43886c6694c63daa974ee047b2379e36c53",
+    "size": 6086536
+  },
+  "demo2/guitar1.wav": {
+    "length": 6331227,
+    "offset": 116903860,
+    "sha256": "9fc55796181ce65e56e8aabab9410b5069e6f83cf3585ff56c5c1cb32e41487c",
+    "size": 11643136
+  },
+  "demo2/guitar2.wav": {
+    "length": 6196605,
+    "offset": 103803164,
+    "sha256": "9e5894fedb9e7de31418e7d8b5ab57222929222ced5050b8dcd2b44cb018d471",
+    "size": 11643136
+  },
+  "demo2/mix.wav": {
+    "length": 6903901,
+    "offset": 109999862,
+    "sha256": "4ae979a62c24121c594ee1be2b03c11f8b38fc44920f4cdde5a2c6bfc4bcfb87",
+    "size": 11643136
+  },
+  "demo3/guitar1.wav": {
+    "length": 5028191,
+    "offset": 132938450,
+    "sha256": "3e4600b7a5a21a2eb59460175390e9c2947b8513a2b39e1ba1c8c1538d84f3c0",
+    "size": 8732536
+  },
+  "demo3/guitar2.wav": {
+    "length": 4443648,
+    "offset": 123235270,
+    "sha256": "7fc944e74b709d66ec573f3fb2747a9605c65e8f0537c1b8ac29565c381dd6ec",
+    "size": 8732536
+  },
+  "demo3/mix.wav": {
+    "length": 5259342,
+    "offset": 127679011,
+    "sha256": "2cce322032a8d779e30f6e6e6098ef3ca7d5a33e9919c47021e3e64786b8b752",
+    "size": 8732536
+  },
+  "demo4/guitar1.wav": {
+    "length": 2692204,
+    "offset": 143308976,
+    "sha256": "44d228f9a503469306358c886762d546eb3a7ee68a92c8ae9dddeb66cc0deb17",
+    "size": 4763536
+  },
+  "demo4/guitar2.wav": {
+    "length": 2460181,
+    "offset": 137966824,
+    "sha256": "febd701261df1a9a31f4a58c78d03f2ee2c8c92df76119306199f24e1108b51f",
+    "size": 4763536
+  },
+  "demo4/mix.wav": {
+    "length": 2881781,
+    "offset": 140427098,
+    "sha256": "cbc49e88ff8ea46c8e89146d02b39e50b7c840ee220261811ed89a7d979134d6",
+    "size": 4763536
+  },
+  "demo5/guitar1.wav": {
+    "length": 4355655,
+    "offset": 99447326,
+    "sha256": "035e607a5b711f731be77edaa6a00775ca924a69f180972341c2a6c4ffb48bc7",
+    "size": 7321336
+  },
+  "demo5/guitar2.wav": {
+    "length": 3925524,
+    "offset": 90909811,
+    "sha256": "42dbf9e75b35867c16fdd33afe8e58e517e5f4fbea93a0f026d41a3143a422a6",
+    "size": 7321336
+  },
+  "demo5/mix.wav": {
+    "length": 4611801,
+    "offset": 94835428,
+    "sha256": "9c8143c50213bb960f68808fcbde004a050d2778e6070f6c9140eb62341d3efc",
+    "size": 7321336
+  },
+  "demo6/guitar1.wav": {
+    "length": 2246953,
+    "offset": 175368574,
+    "sha256": "4b45bd02e4a64cc8083ea438a2762f10f1f977c8280ef26bee6713eb343ae723",
+    "size": 3969736
+  },
+  "demo6/guitar2.wav": {
+    "length": 2312818,
+    "offset": 170505734,
+    "sha256": "98928b07b54e7c953fee877b79ccc2e7b9fa626651718c17cf4918178f8b7bbf",
+    "size": 3969736
+  },
+  "demo6/mix.wav": {
+    "length": 2549832,
+    "offset": 172818645,
+    "sha256": "e6ab13649b59b2ea49c6e4fce81884547a063b72c3b5228132cb00c65c17f92e",
+    "size": 3969736
+  },
+  "demo7/guitar1.wav": {
+    "length": 2943587,
+    "offset": 183101283,
+    "sha256": "216ae2feba1157b8c55639f738151ac03d6b71e72d02804045a5aea1ea8fd126",
+    "size": 4763536
+  },
+  "demo7/guitar2.wav": {
+    "length": 2395415,
+    "offset": 177615710,
+    "sha256": "a650702d08eff661432901f414df70e9fa181568be72436c3b1630107a730942",
+    "size": 4763536
+  },
+  "demo7/mix.wav": {
+    "length": 3089968,
+    "offset": 180011218,
+    "sha256": "a08dd625004b2f42f9a38c83069c0bedc5821725f3444465d9e7f55d6855f468",
+    "size": 4763536
+  },
+  "demo8/guitar1.wav": {
+    "length": 4528792,
+    "offset": 155200036,
+    "sha256": "2ac5bacf4095c9c7a23ce3f4797c1cb4ee1c03253ff186d2de3797a8227bcb6c",
+    "size": 8379736
+  },
+  "demo8/guitar2.wav": {
+    "length": 4277180,
+    "offset": 146001363,
+    "sha256": "cde699100a15c336eefbb09682d43c1daeb1d64383ef43aa0cc9a4fb506ab8f4",
+    "size": 8379736
+  },
+  "demo8/mix.wav": {
+    "length": 4921303,
+    "offset": 150278636,
+    "sha256": "da2f4b152cc562f79f00e0a887d7c30697d48288c888560c0cc44a401ece427d",
+    "size": 8379736
+  }
+}
