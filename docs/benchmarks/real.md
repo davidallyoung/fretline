@@ -1,22 +1,24 @@
 # Real guitar references
 
+[All benchmarks](README.md)
+
 Run from the project root with Fretline's Python environment active. All recordings,
 annotation files, mixes and outputs belong in the ignored `.benchmark/` directory.
 Use new output folders for each run. Keep restricted material and reports containing
 private references local.
 
 ```powershell
-python -m fretline.benchmark.real --download
-python -m fretline.benchmark run .benchmark/real/manifest.json .benchmark/paired --mega
-python -m fretline.benchmark.real --download --extended
-python -m fretline.benchmark run .benchmark/real/extended.json .benchmark/extended --subset all --mega
+python -m fretline.benchmark prepare real --download
+python -m fretline.benchmark run .benchmark/datasets/real/manifest.json .benchmark/runs/passages/paired --mega
+python -m fretline.benchmark prepare real --download --extended
+python -m fretline.benchmark run .benchmark/datasets/real/extended.json .benchmark/runs/passages/extended --subset all --mega
 ```
 
 The first command fetches about 9 MB. The extended set adds about 820 MB, including
 GuitarSet's microphone and annotation archives. Mega weights are separate.
 Omit `--download` to rebuild offline. Both modes
-check every input against the SHA-256 values in [real.py](../fretline/benchmark/real.py).
-If byte ranges are unavailable, extract the named files below into `.benchmark/real/`
+check every input against the SHA-256 values in [real.py](../../fretline/benchmark/datasets/real.py).
+If byte ranges are unavailable, extract the named files below into `.benchmark/datasets/real/`
 without their parent folders. Existing inputs with a checksum mismatch fail preparation.
 Once a manifest exists, the runner reports absent clips as missing datasets.
 
@@ -52,8 +54,8 @@ Standard tuning and no capo are playback assumptions throughout this set.
 After acquiring EGSet12, generate three more mixes of the exact same take.
 
 ```powershell
-python -m fretline.benchmark.real --variants
-python -m fretline.benchmark run .benchmark/real/manifest-variants.json .benchmark/mixes --subset dev --mega
+python -m fretline.benchmark prepare real --variants
+python -m fretline.benchmark run .benchmark/datasets/real/manifest-variants.json .benchmark/runs/passages/mixes --subset dev --mega
 ```
 
 The original mix and each variation stay in the same split. The quiet
@@ -77,6 +79,9 @@ the filter off. The direct Chords note F1 was 0.927 in every case.
 This is a single performance with artificial backing arrangements. In
 particular, Mega estimates an instrument category that can include both
 guitars. The duet measures the cost of asking for just one of them.
+
+The [two-guitar experiment](duet.md) scores both performances
+across four stereo layouts and includes a local preview tool.
 
 ## Extended set
 
@@ -105,7 +110,7 @@ and compare the electric rows. Only the electric takes have paired mixes.
 * [GuitarSet 1.1.0](https://zenodo.org/records/3371780), CC BY 4.0.
   Credit Q. Xi, R. Bittner, J. Pauwels, X. Ye and J. P. Bello,
   *GuitarSet: A Dataset for Guitar Transcription*, ISMIR 2018. Place
-  `audio_mono-mic.zip` and `annotation.zip` in `.benchmark/real/` for
+  `audio_mono-mic.zip` and `annotation.zip` in `.benchmark/datasets/real/` for
   offline use. The selection takes the first eight seconds of one performance
   per chart and tempo combination. Each of six players contributes one
   recording in each of five styles. There are 15 solos and 15 accompaniments.
@@ -145,6 +150,10 @@ and attacks, without requiring the same fret or string as the recording.
 
 ## Local full-band multitracks
 
+The [AlbumDB benchmark](multiguitar.md) preserves each electric
+take separately, follows it through the song and scores the placed notes.
+The MoisesDB importer below evaluates the combined guitar stem.
+
 Obtain [MoisesDB](https://github.com/moises-ai/moises-db#download-the-data)
 through the research portal under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 Verify the archive with `Get-FileHash -Algorithm SHA256` against the published
@@ -152,8 +161,8 @@ Verify the archive with `Get-FileHash -Algorithm SHA256` against the published
 Extract locally and select a song directory containing `data.json`.
 
 ```powershell
-python -m fretline.benchmark.moises .benchmark/library/song .benchmark/band --start 10 --end 16
-python -m fretline.benchmark run .benchmark/band/manifest.json .benchmark/band-run --subset holdout --mega
+python -m fretline.benchmark prepare moises .benchmark/library/song .benchmark/datasets/band --start 10 --end 16
+python -m fretline.benchmark run .benchmark/datasets/band/manifest.json .benchmark/runs/passages/band --subset holdout --mega
 ```
 
 The importer sums all guitar tracks for the reference and all tracks for the mix,
@@ -175,6 +184,6 @@ These need a local manifest and reviewed labels. Record file hashes with
 `Get-FileHash -Algorithm SHA256` alongside the local manifest.
 
 * [GOAT, record 15690894](https://zenodo.org/records/15690894), CC BY-NC 4.0,
-  requires an access request. Keep approved files under `.benchmark/goat/`.
+  requires an access request. Keep approved files under `.benchmark/datasets/goat/`.
   Public metadata omits restricted file hashes. Save the hash of the received
   version and group all tone renders of one take together.

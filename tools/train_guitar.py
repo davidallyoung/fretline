@@ -16,7 +16,7 @@ import soundfile as sf
 import torch
 from torch.nn import functional as F
 
-from fretline.benchmark.real import acquire
+from fretline.benchmark.datasets.real import acquire
 from fretline.transcription import chords, guitar
 
 
@@ -180,7 +180,10 @@ def train(root, destination):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dataset", type=Path, default=Path(".benchmark/real"))
+    default_dataset = Path(".benchmark/datasets/real")
+    if not default_dataset.exists() and Path(".benchmark/real").is_dir():
+        default_dataset = Path(".benchmark/real")
+    parser.add_argument("--dataset", type=Path, default=default_dataset)
     parser.add_argument("--output", type=Path, default=Path(".benchmark/training/guitar.npz"))
     args = parser.parse_args()
     train(args.dataset, args.output)

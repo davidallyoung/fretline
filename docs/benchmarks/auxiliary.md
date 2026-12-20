@@ -1,7 +1,9 @@
 # Generated passages, full-mix timing, key and separation
 
-Run `python -m fretline.benchmark.fixtures` in the project environment. This rebuilds
-`.benchmark/generated/manifest.json` and the aligned stereo WAV files next to it.
+[All benchmarks](README.md)
+
+Run `python -m fretline.benchmark prepare generated` in the project environment. This rebuilds
+`.benchmark/datasets/generated/manifest.json` and the aligned stereo WAV files next to it.
 Version 1 uses original additive synthesis, seeded percussion and sample-clock
 attack labels under the project's MIT license. No third-party recordings are needed.
 
@@ -28,7 +30,7 @@ lists of `beats` and `downbeats` inside an excerpt.
   flag estimates within 5% of the corresponding wrong tempo. An absent pulse
   increments `rhythm_abstained`, leaves BPM error undefined and misses all
   labeled beats. Meter accuracy compares the exact `signature` string.
-* **Beat, downbeat and click alignment.** Each stream uses [one-to-one matching](benchmark-notes.md)
+* **Beat, downbeat and click alignment.** Each stream uses [one-to-one matching](notes.md)
   within 50 ms. Higher F1 is better. Extra and missing events count separately.
   Positive mean bias is late, negative is early. Aim for zero bias and lower
   median and 95th-percentile absolute errors. These timing statistics use
@@ -73,6 +75,6 @@ outputs for ambiguous categories. Lower counts are better.
   is unavailable. It is also unavailable when independent backing energy
   is at least 70 dB below reference energy.
 
-Run `python -m unittest tests.test_benchmark_auxiliary` for controlled
+Run `python -m unittest tests.benchmark.test_auxiliary` for controlled
 failures including a 35 ms click delay, a wrong relative key, an absent
 target and a full mix passed off as an isolated guitar.

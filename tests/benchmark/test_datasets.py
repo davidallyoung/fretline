@@ -8,7 +8,8 @@ import numpy as np
 import soundfile as sf
 
 from fretline.audio import SR
-from fretline.benchmark import moises, real, runner
+from fretline.benchmark.datasets import moises, real
+from fretline.benchmark.passages import runner
 
 
 class RealRecordings(unittest.TestCase):

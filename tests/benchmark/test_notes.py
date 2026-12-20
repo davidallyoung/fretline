@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from fretline.benchmark.notes import pool, score
+from fretline.benchmark.scoring.notes import pool, score
 from fretline.tablature.fingering import assign
 
 

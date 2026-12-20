@@ -7,8 +7,8 @@ import numpy as np
 import soundfile as sf
 
 from fretline.audio import SR
-from fretline.benchmark.auxiliary import analyze, mix_metrics, sources, timing
-from fretline.benchmark.fixtures import generate
+from fretline.benchmark.scoring.auxiliary import analyze, mix_metrics, sources, timing
+from fretline.benchmark.datasets.fixtures import generate
 
 
 class MixTests(unittest.TestCase):
