@@ -37,7 +37,7 @@ class BenchmarkCommands(unittest.TestCase):
         run.mkdir(parents=True)
         report = run / "run.json"
         report.write_text("completed")
-        for command in (["run", "manifest.json"], ["compare", "a", "b"],
+        for command in (["run", "manifest.json"], ["compare", "a", "b"], ["sections", "cached"],
                         ["multiguitar", "multiguitar.json"], ["duet", "benchmark", "real"]):
             with self.subTest(command=command), redirect_stderr(StringIO()) as error:
                 with self.assertRaises(SystemExit) as exit:
@@ -45,3 +45,17 @@ class BenchmarkCommands(unittest.TestCase):
                 self.assertEqual(exit.exception.code, 2)
                 self.assertIn("new output directory", error.getvalue())
                 self.assertEqual(report.read_text(), "completed")
+
+    def test_rock_validation_download_has_its_own_destination(self):
+        with patch("fretline.benchmark.datasets.albumdb.prepare_album") as prepare, redirect_stdout(StringIO()):
+            cli.main(["prepare", "albumdb"])
+            prepare.assert_called_once_with(Path(".benchmark/datasets/albumdb"), False, holdout=False)
+            prepare.reset_mock()
+            cli.main(["prepare", "albumdb", "--holdout", "--download"])
+            prepare.assert_called_once_with(Path(".benchmark/datasets/albumdb-holdout"), True, holdout=True)
+
+    def test_guided_requires_a_mono_mix_or_cached_stems(self):
+        with redirect_stderr(StringIO()) as error, self.assertRaises(SystemExit):
+            cli.main(["multiguitar", "manifest.json", "run", "--guided"])
+        self.assertIn("--mono-duet or --cached", error.getvalue())
+        self.assertFalse(Path("run").exists())

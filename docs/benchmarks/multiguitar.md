@@ -59,8 +59,9 @@ apply one common gain to peak at 0.98. This reconstructs a full band mix
 before final mastering. Every `guitar_electric_*` WAV is a reference. The
 other instruments, including acoustic guitars, remain in the mix.
 
-These two songs are development material from one album. There is no blind
-holdout result. The following local baseline used Chords, Both, Balanced
+These two songs are development material from one album. The
+[audio guidance experiment](guidance.md) adds two separate validation songs.
+The following local baseline used Chords, Both, Balanced
 (0.5), standard tuning and no capo. The last two are playback assumptions.
 All routes use electric-guitar refinement and the same fingering settings.
 
@@ -129,6 +130,101 @@ where the later take rests. On *Karma*, inspect the two rhythm parts around
   consistency under separation. Shared detector errors can inflate agreement.
   Mean and lowest F1 include missing estimates at zero for nonempty direct
   tabs. Neither score verifies actual strings, sustain or bends.
+
+## Experiment with section changes
+
+On *Extraordinary*, two successive rhythm pairs occupy the same left and
+right positions. Try giving each pair its own outputs. Start from a **fresh**
+multi-guitar run containing the original `<song>/mega/` folders. A run made
+with `--cached` points back to these files. Supply that original directory.
+
+```powershell
+python -m fretline.benchmark sections .benchmark/runs/multiguitar/base .benchmark/estimates/sections
+python -m fretline.benchmark multiguitar .benchmark/datasets/albumdb/multiguitar.json .benchmark/runs/multiguitar/sections --external .benchmark/estimates/sections
+Start-Process .benchmark/runs/multiguitar/sections/index.html
+```
+
+The [experiment](../../fretline/separation/parts/sections.py) reads
+only the electric stem and its spatial estimates. It groups 100 ms frames
+by smoothed frequency balance and level. A returning section can reuse the
+same outputs. Louder sections use the studio's spatial masks to limit bleed.
+Quieter sections use gentler cancellation to retain attacks. Sustained
+centered passages go to one output. Each WAV retains the original clock.
+An empty song folder means the method declined to split, for example on a
+mono recording or a volume change with no change in tone.
+
+### First development comparison
+
+One evaluation per method used the same cached Mega outputs, Chords detector,
+Both channels and Balanced filter. We used the two songs to choose the masks.
+The results describe development data and need testing on other albums.
+
+| Method | Assigned takes | Reviewed hits | Hits in complete intervals | Extra attacks there | F1 there | Mean tab agreement | Attacks during rests |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Studio spatial | 5/12 | 41/96 | 17/23 | 1 | 82.9% | 21.4% | 538 |
+| Pan masks with section grouping | 11/12 | 78/96 | 19/23 | 5 | 80.9% | 55.7% | 196 |
+| Gentle cancellation throughout | 11/12 | 81/96 | 19/23 | 9 | 74.5% | 56.4% | 209 |
+| Studio spatial masks throughout with section grouping | 11/12 | 63/96 | 18/23 | 1 | 85.7% | 45.3% | 115 |
+| Spatial masks on louder sections, gentle cancellation on quieter ones | 11/12 | 78/96 | 19/23 | 2 | 86.4% | 54.2% | 192 |
+
+The last row is the `sections` command. Compared with gentle cancellation
+throughout, the stricter mask removed seven
+extra attacks from *Karma*'s leads in the complete intervals, at a cost of
+three reviewed hits elsewhere. Mean tab agreement weights each take equally.
+The matched take dominated 109 of 143 overlapping five-second windows,
+up from 62. Rest attacks fell from 509 to 150 on *Extraordinary* but rose
+from 29 to 42 on *Karma*. Inspect *Karma* at 0:52 and 1:23 and
+*Extraordinary* at 1:05 in the two reports.
+
+A guitarist changing tone can be split across outputs. Simultaneous parts in
+one position can remain mixed. On *Extraordinary*, `rhythm_2` still lacks
+an output and `rhythm_3` has a weak match near −19 dB SI-SDR. Keep the
+studio's original electric stem available.
+
+### Follow a guitar into a louder section
+
+The optional [continuity experiment](../../fretline/separation/parts/continuity.py)
+looks for a centered phrase before a change in tone. It finds a persistent
+fundamental and octave, separates their harmonics from changing chord tones,
+and uses the phrase's frequency balance to follow centered energy under the
+louder guitars. The other center output retains the residual. Without a
+qualifying phrase the original section estimates remain in place.
+
+```powershell
+python -m fretline.benchmark sections .benchmark/runs/multiguitar/base .benchmark/estimates/continuity --follow
+python -m fretline.benchmark multiguitar .benchmark/datasets/albumdb/multiguitar.json .benchmark/runs/multiguitar/continuity --external .benchmark/estimates/continuity
+```
+
+One full run on the same two development songs gave the following results.
+The detector, filter, reference recordings and scoring rules stayed fixed.
+
+| Method | Assigned | Reviewed hits | Complete hits | Extras | Complete F1 | Mean tab agreement | Dominant overlap windows |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Sections | 11/12 | 78/96 | 19/23 | 2 | 86.4% | 54.2% | 109/143 |
+| Initial transition and side blend | 12/12 | 84/96 | 23/23 | 16 | 74.2% | 58.2% | 110/143 |
+| Sections with `--follow` | 12/12 | 81/96 | 22/23 | 2 | 93.6% | 55.5% | 111/143 |
+
+The initial version added ten incorrect attacks to the newly assigned part
+and four more to *Karma*'s leads. The final version retains the original
+side masks. Listen to *Extraordinary*, `rhythm_2`, at 1:03.6–1:05.65.
+The repeating line now has three of four labeled notes and no extras
+there, with a thin, ringing attack. Isolation is still weak at −11.9 dB
+SI-SDR for the song. This take dominates only one of eight overlap windows.
+*Karma*'s results were unchanged. The development comparison does not
+establish that the method generalizes to other arrangements.
+
+### A separate test without stereo cues
+
+The [GuitarDuets archive](https://zenodo.org/records/12802440) includes
+classical duets with separate references. In all eight `Real/test/demo*`
+folders we checked, both channels of each mix were identical sample for
+sample. Both references were active in 3,038 of 3,155 non-overlapping
+100 ms blocks, using a threshold 40 dB below each part's peak block RMS.
+The spatial, duet and section methods all declined these mixes.
+
+Run the [GuitarDuets benchmark](guitarduets.md) separately to compare a
+pitch crossover with a harmonic mask on these mixes. Neither method needs
+stereo cues.
 
 ## Add a song or a separator
 

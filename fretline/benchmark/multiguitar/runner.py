@@ -10,7 +10,8 @@ from fretline.separation import mega, pipeline, spatial
 from fretline.tablature.fingering import assign
 from fretline.tracks import standard
 from fretline.transcription.detection import detect
-from . import duet, metrics
+from fretline.separation.parts import continuity, phrases, sections, templates
+from . import duet, examples, guidance, harmonic, metrics
 from ..environment import environment
 
 
@@ -131,10 +132,20 @@ def evaluate(song, base, routes, threshold):
         used = {candidates[columns[k]] for k in mapping.values()}
         unused = [files[p] for p in paths if p not in used]
         results[name] = dict(rows=rows, unused=unused, summary=metrics.summarize(rows))
+    if "mixture" in routes:
+        # The mix is an individual baseline for each reference even though
+        # the assignment can allocate it to only one guitar.
+        for route in results.values():
+            for i, row in enumerate(route["rows"]):
+                row["mix_sdr"] = metrics.sdr(scores[i, candidates.index(mix)])
+                row["improvement_db"] = row["sdr"] - row["mix_sdr"] if row["output"] else None
     return dict(song=song, duration=info.duration, mix=files[mix], direct=direct, routes=results)
 
 
-def run(manifest, out, *, cached=None, external=None, threshold=.5, subset="dev"):
+def run(manifest, out, *, cached=None, external=None, threshold=.5, subset="dev", mono_duet=False,
+        guided=False):
+    if guided and not (cached or mono_duet):
+        raise ValueError("Audio guidance needs a cached separation or a mono duet")
     data = json.loads(manifest.read_text(encoding="utf-8-sig"))
     songs = data["songs"]
     if data["version"] != 1 or len({s["id"] for s in songs}) != len(songs):
@@ -147,6 +158,13 @@ def run(manifest, out, *, cached=None, external=None, threshold=.5, subset="dev"
                songs=[])
     run["benchmark_sha256"] = {p.name: digest(p) for p in (
         Path(__file__), Path(metrics.__file__), Path(duet.__file__))}
+    if mono_duet:
+        run["source"] = "mono duet"
+        run["benchmark_sha256"]["harmonic.py"] = digest(Path(harmonic.__file__))
+    if guided:
+        modules = (examples, guidance) if mono_duet else (guidance, sections, continuity, templates, phrases)
+        for module in modules:
+            run["benchmark_sha256"][Path(module.__file__).name] = digest(Path(module.__file__))
     for song in songs:
         key = song["id"]
         if not key or not all(c.isalnum() or c in "-_" for c in key):
@@ -161,9 +179,24 @@ def run(manifest, out, *, cached=None, external=None, threshold=.5, subset="dev"
         if info.channels != 2 or info.samplerate != SR:
             raise ValueError("Expected a stereo 44.1 kHz mix")
         validate(song, info.duration)
-        routes = outputs(mix, folder, cached / key / "mega" if cached else None,
-                         external / key if external else None)
+        guides = {} if guided else None
+        if mono_duet:
+            if len(song["guitars"]) != 2:
+                raise ValueError("Mono duets require two reference takes")
+            routes = harmonic.outputs(mix, folder, guides=guides)
+        elif guided:
+            stems = cached / key / "mega"
+            if (stems / "mix.sha256").read_text(encoding="ascii").strip() != digest(mix):
+                raise ValueError("Cached separation belongs to a different mix")
+            routes = templates.outputs(stems, folder, guides)
+            routes.update(phrases.split(routes["guided"], folder / "phrases", guides))
+            run["source"] = "guided from cached Mega"
+        else:
+            routes = outputs(mix, folder, cached / key / "mega" if cached else None,
+                             external / key if external else None)
         result = evaluate(song, manifest.parent, routes, threshold)
+        if guided:
+            guidance.audit(result, guides, "harmonic" if mono_duet else "continuity", digest)
         run["songs"].append(result)
         (folder / "results.json").write_text(json.dumps(result, allow_nan=False), encoding="utf-8")
     (out / "run.json").write_text(json.dumps(run, allow_nan=False), encoding="utf-8")

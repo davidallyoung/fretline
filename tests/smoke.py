@@ -357,6 +357,9 @@ def exercise(pw, url, mix, output):
             page.click("#play")
             page.screenshot(path=output / "detail.png",full_page=True)
             expect(page.locator("#keyEstimate")).to_contain_text("Estimated key")
+            expect(page.locator("#codexUsage")).to_contain_text("Sends the full stem online")
+            if page.locator(".guitarOptions").count():
+                page.locator(".guitarOptions summary").click()
             page.click('[data-part="left"]')
             expect(page.locator("#detector")).to_have_value("melody")
             page.select_option("#tuning", label="Drop C")
@@ -405,6 +408,7 @@ def exercise(pw, url, mix, output):
         expect(page.locator("[data-model]")).to_have_count(0)
         expect(page.locator("#summary")).to_contain_text("MVSep Mega")
         expect(page.locator("#stem")).to_have_attribute("href", "/audio/demo/mega/keys")
+        expect(page.locator("#codexBar")).to_be_hidden()
         check_opening(page)
         page.screenshot(path=output / "studio.png",full_page=True)
         page.click("#guide")

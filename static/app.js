@@ -63,6 +63,8 @@ const positionKey=()=>JSON.stringify([tuning,capo,channel(),part]);
 const neckPositions=()=>positionChanges.get(positionKey())||[];
 const tabKey=()=>JSON.stringify([tuning,capo,channel(),part,threshold(),model,detector(),neckPositions()]);
 const tabs=new Map();
+const codexEdits=new Map();
+let codexPending=false, codexStopping=false, codexJob=null, codexResume=null, codexMessage='';
 const stems=()=>track?.versions?.[model];
 const stemUrl=key=>'/audio/'+track.id+'/'+model+'/'+key;
 
@@ -158,6 +160,7 @@ $('rhythmForm').onsubmit=e=>{
   $('rhythmDialog').close();
 };
 
+let guided=false;
 function stemButton(parent,key){
   const label=names[key] ||= key.replace(/[-_]/g,' ').replace(/^./,s=>s.toUpperCase());
   const btn=add(parent,'button','stemButton');
@@ -170,11 +173,84 @@ function stemButton(parent,key){
   add(btn,'small','',Math.round(stems()[key].level)+' dB');
   btn.title=label+' · average level in dBFS. Click to solo.';
 }
+function guitarKey(primary){
+  const alternative=primary.replace(/^guitar-/,'guided-');
+  return guided && stems()[alternative]?alternative:primary;
+}
+function guitarCard(parent,key){
+  const info=stems()[key];
+  const card=add(parent,'div','guitarCard');
+  const btn=add(card,'button','guitarPart');
+  btn.dataset.part=key;
+  btn.onclick=()=>selectPart(key);
+  const [role,side]=info.label.split(' · ');
+  const title=add(btn,'span','partName',role);
+  add(title,'small','',side);
+  const strip=add(btn,'span','partWave');
+  drawStemWave(add(strip,'canvas','mini'),info.wave);
+  if(info.cue==null)return;
+  const marker=add(strip,'span','cueMarker');
+  marker.style.left=100*info.cue/info.duration+'%';
+  const jump=add(card,'button','jumpCue');
+  jump.innerHTML=icon('play');
+  add(jump,'span','',clock(info.cue));
+  jump.title=jump.ariaLabel='Play clearest passage of '+info.label+' at '+clock(info.cue);
+  jump.onclick=()=>{
+    if(part!==key)selectPart(key);
+    else switchTo('guitar');
+    seek(info.cue);
+    if(audio.paused)play();
+  };
+}
+function guitarList(list,keys,derived){
+  const primary=keys.filter(k=>stems()[k].primary===k);
+  if(!primary.length)return false;
+  const order=['Rhythm','Lead','Intro','Strummed','Outro','Additional'];
+  const rank=k=>order.indexOf(names[k].split(' ')[0]);
+  primary.sort((a,b)=>rank(a)-rank(b)||names[a].localeCompare(names[b]));
+  add(list,'h3','guitarHeading','Electric guitar parts');
+  add(list,'p','riffHint','Choose a part to solo it, or play a timestamp to hear its clearest passage. Roles are estimated.');
+  const grid=add(list,'div','guitarGrid');
+  function render(){
+    grid.replaceChildren();
+    for(const k of primary)guitarCard(grid,guitarKey(k));
+  }
+  render();
+  const alternatives=keys.some(k=>stems()[k].primary && stems()[k].primary!==k);
+  if(!alternatives && !derived.length)return true;
+  const advanced=add(list,'details','guitarOptions');
+  add(advanced,'summary','','Advanced guitar options');
+  advanced.open=positions.includes(part);
+  if(alternatives){
+    const label=add(advanced,'label','method','Separation method');
+    const select=add(label,'select','');
+    select.id='guitarMethod';
+    select.add(new Option('Tone and timing','tone'));
+    select.add(new Option('Audio-guided','guided'));
+    select.value=guided?'guided':'tone';
+    add(advanced,'p','riffHint','Audio guidance follows a short example of each part. Identical estimates appear only once.');
+    select.onchange=()=>{
+      guided=select.value==='guided';
+      const current=stems()[part]?.primary;
+      render();
+      if(current && guitarKey(current)!==part)selectPart(guitarKey(current),source!=='mix');
+      else partDisplay();
+    };
+  }
+  if(derived.length){
+    add(advanced,'h3','','By stereo position');
+    const subgroup=add(advanced,'div','stemGrid');
+    for(const key of derived)stemButton(subgroup,key);
+  }
+  return true;
+}
 function updateParts(){
   const list=$('partButtons');
   list.replaceChildren();
   if(!stems())return;
-  const keys=Object.keys(stems());
+  const all=Object.keys(stems());
+  const keys=all.filter(k=>!stems()[k].primary);
+  for(const k of all)if(stems()[k].label)names[k]=stems()[k].label;
   const overview=['electric-guitar','acoustic-guitar','lead-vocal','back-vocal','bass','drums',
     'kick','snare','toms','hh','keys','piano','strings','bowed_strings','guitar','vocals'];
   const featured=overview.filter(k=>stems()[k]);
@@ -190,19 +266,25 @@ function updateParts(){
     details.open=quiet.includes(part);
   }
   const derived=positions.filter(k=>stems()[k]);
-  if(derived.length){
+  const hasParts=guitarList(list,all,derived);
+  if(!hasParts && derived.length){
     add(list,'h3','','Electric guitar by position');
     add(list,'div','riffHint','For an individual riff, choose Left or Right and listen for the clearest part. Single line follows one pitch at a time.');
     const subgroup=add(list,'div','stemGrid');
     for(const key of derived)stemButton(subgroup,key);
   }
-  $('summary').textContent=modelName+' · '+(keys.length-derived.length)+' outputs';
+  const count=all.filter(k=>stems()[k].primary===k).length;
+  $('summary').textContent=hasParts?count+' guitar part'+(count===1?'':'s'):
+    modelName+' · '+(keys.length-derived.length)+' outputs';
+  $('partHint').textContent=hasParts?'Electric guitar combines all the electric parts. Choose an individual guitar below.':
+    'Select a stem to solo it. Some categories overlap and quiet estimates can contain other instruments.';
 }
 function partDisplay(){
-  for(const btn of $('partButtons').querySelectorAll('button'))btn.setAttribute('aria-pressed',btn.dataset.part===part);
+  for(const btn of $('partButtons').querySelectorAll('[data-part]'))btn.setAttribute('aria-pressed',btn.dataset.part===part);
   $('soloLabel').textContent=names[part];
   $('stem').href=stemUrl(part);
-  $('stem').download=$('title').textContent+' - '+modelName+' - '+names[part]+'.wav';
+  const method=stems()[part].primary?(part.startsWith('guided-')?'Audio-guided':'Tone and timing'):modelName;
+  $('stem').download=$('title').textContent+' - '+method+' - '+names[part]+'.wav';
   $('stem').title='Download '+names[part]+' as WAV';
   $('stem').lastElementChild.textContent=names[part]+' WAV';
 }
@@ -229,8 +311,8 @@ function controls() {
   $('parts').hidden=!isolated;
   $('saved').hidden=!hasSaved || track?.id==='current';
   $('saved').disabled=busy;
-  $('channelRow').hidden=!isolated || positions.includes(part);
-  for(const btn of $('partButtons').querySelectorAll('button'))btn.disabled=busy;
+  $('channelRow').hidden=!isolated || positions.includes(part) || !!stems()?.[part]?.primary;
+  for(const btn of $('partButtons').querySelectorAll('button,select'))btn.disabled=busy;
   for(const id of ['play','restart','seek','mix','guitar']) $(id).disabled=!track;
   for(const id of ['load','youtube','split','reset','tuning','channel','filter','detector']) $(id).disabled=busy;
   for(const s of $('strings').children) s.disabled=busy;
@@ -238,8 +320,10 @@ function controls() {
   $('plus').disabled=busy || capo===12;
   $('generate').disabled=busy || !isolated || unpitched.includes(part);
   $('export').disabled=!attacks.length;
+  codexControls();
 }
 function clearTab(msg='Choose Generate tab to update the fingerings.') {
+  if(!codexPending)codexMessage='';
   releasePreview();
   tab=null;
   attacks=[];
@@ -304,7 +388,11 @@ async function api(path,method='GET',body) {
   const response=await fetch(path,{method,headers,body,cache:'no-store'});
   if(busy && response.headers.has('traceparent'))taskParent=response.headers.get('traceparent');
   const result=await response.json();
-  if(!response.ok || result.error) throw new Error(result.error||'Request failed.');
+  if(!response.ok || result.error){
+    const error=new Error(result.error||'Request failed.');
+    error.resumable=result.resumable;
+    throw error;
+  }
   return result;
 }
 async function task(action,fn) {
@@ -346,6 +434,7 @@ async function processTrack(mode,initial=false) {
     const keys=Object.keys(available);
     part=result.tab?.settings[3] ?? preferred.find(key=>available[key]) ??
       keys.find(key=>!unpitched.includes(key)) ?? keys[0];
+    guided=part.startsWith('guided-');
     updateParts();
     selectPart(part,track.id!=='demo');
     if(initial && result.tab && JSON.stringify(result.tab.settings)===tabKey())showTab(result.tab);
@@ -356,8 +445,9 @@ async function processTrack(mode,initial=false) {
 }
 function showTab(result){
   releasePreview();
-  tab=result;
-  tabs.set(tabKey(),tab);
+  tabs.set(tabKey(),result);
+  const edits=codexEdits.get(positionKey());
+  tab=edits?.enabled?{...result,groups:edits.groups,unplaced:[],dropped:0,below:0,lowest:null,filtered:0}:result;
   if(!tab.groups.length && !tab.dropped) {
     clearTab('No clear notes found. Try a lighter note filter or another track.');
     return;
@@ -415,10 +505,14 @@ async function openSong(file,link,resume=false) {
     const previous=track;
     releasePreview();
     track=next;
+    guided=false;
     setKeyEstimate(next.mix.tonality);
     enableClick(false);
     setRhythm(next.mix.rhythm);
     tabs.clear();
+    codexEdits.clear();
+    codexMessage='';
+    codexResume=null;
     positionChanges.clear();
     const restored=track.id==='current';
     $('filter').value=next.id==='demo'?'0':'0.5';
@@ -447,6 +541,11 @@ async function openSong(file,link,resume=false) {
 async function openPassage(params){
   const requested=params.get('part'), preset=params.get('tuning');
   if(!Object.hasOwn(stems()||{},requested)||unpitched.includes(requested))return;
+  guided=requested.startsWith('guided-');
+  if(guided || positions.includes(requested) || part.startsWith('guided-')){
+    part=requested;
+    updateParts();
+  }
   if(Object.hasOwn(presets,preset)&&presets[preset]){
     $('tuning').value=preset;
     $('tuning').onchange();
@@ -455,10 +554,99 @@ async function openPassage(params){
   const time=Number(params.get('t'));
   if(Number.isFinite(time))seek(time);
   if(!tab)await processTrack('tab');
-  document.querySelector('.sheet').scrollIntoView({block:'center'});
+  const target=location.hash==='#parts'?$('parts'):document.querySelector('.sheet');
+  target.scrollIntoView({block:'center'});
 }
 $('split').onclick=()=>task('split',()=>processTrack('split'));
-$('generate').onclick=()=>task('tab',()=>processTrack('tab'));
+$('generate').onclick=()=>task('tab',async()=>{
+  const edits=codexEdits.get(positionKey());
+  if(edits)edits.enabled=false;
+  await processTrack('tab');
+});
+
+function codexControls(){
+  const guitar=['guitar','electric-guitar','acoustic-guitar',...positions].includes(part) || stems()?.[part]?.primary;
+  $('codexBar').hidden=!stems()?.[part] || !guitar;
+  if($('codexBar').hidden)return;
+  const edits=codexEdits.get(positionKey());
+  const available=edits && tabs.has(tabKey());
+  const duration=stems()[part].duration;
+  const sessions=duration<=15?1:Math.ceil(duration/14);
+  const side=channel()==='both'?'':' · '+$('channel').selectedOptions[0].text;
+  $('codexUsage').textContent=names[part]+side+' · '+clock(duration)+' · Sends the full stem online using up to '+
+    sessions+' Codex session'+(sessions===1?'':'s')+'.';
+  $('codexSend').hidden=codexPending;
+  $('codexSend').disabled=busy;
+  $('codexSend').textContent=codexResume===positionKey()?'Resume transcription':'Transcribe full stem';
+  $('codexStop').hidden=!codexPending;
+  $('codexStop').disabled=!codexJob || codexStopping;
+  for(const id of ['codexCompare','codexUndo']){
+    $(id).hidden=!available || codexPending;
+    $(id).disabled=busy;
+  }
+  $('codexCompare').textContent=edits?.enabled?'Show local tab':'Show Codex tab';
+  const info=available?(edits.enabled?'Showing full Codex tab':'Showing local tab')+' · '+edits.model:'';
+  $('codexStatus').textContent=codexStopping?'Finishing active sections…':codexMessage || info;
+}
+$('codexSend').onclick=()=>task('tab',async()=>{
+  const key=positionKey();
+  audio.pause();
+  codexPending=true;
+  codexMessage='Preparing the stem…';
+  codexControls();
+  try{
+    if(!tabs.has(tabKey()))await processTrack('tab');
+    const {job}=await api('/codex/'+track.id,'POST',JSON.stringify({
+      part,channel:channel(),tuning,capo,sendStem:true
+    }));
+    codexJob='/codex/'+track.id+'/'+job;
+    codexResume=null;
+    while(true){
+      const result=await api(codexJob);
+      if(result.ready){
+        codexEdits.set(key,{enabled:true,groups:result.groups,model:result.model});
+        codexMessage='';
+        showTab(tabs.get(tabKey()));
+        break;
+      }
+      if(result.stopped){
+        if(result.resumable)codexResume=key;
+        codexMessage='Stopped. Your previous tab is unchanged.';
+        break;
+      }
+      $('codexStop').textContent=result.workers>1?'Stop after active sections':'Stop after section';
+      codexMessage=result.workers>1?
+        'Transcribing in parallel · '+result.completed+' of '+result.total+' sections complete':
+        result.section?'Transcribing section '+result.section+' of '+result.total+'…':'Waiting for Codex…';
+      codexControls();
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+  }catch(err){
+    if(err.resumable)codexResume=key;
+    codexMessage=err.message;
+    throw err;
+  }finally{
+    codexPending=false;
+    codexStopping=false;
+    codexJob=null;
+  }
+});
+$('codexStop').onclick=async()=>{
+  if(!codexJob)return;
+  codexStopping=true;
+  codexControls();
+  try{await api(codexJob,'DELETE')}
+  catch(err){codexStopping=false;codexControls();notice(err.message)}
+};
+function changeEdits(undo){
+  const edits=codexEdits.get(positionKey());
+  if(undo)codexEdits.delete(positionKey());
+  else edits.enabled=!edits.enabled;
+  codexMessage='';
+  showTab(tabs.get(tabKey()));
+}
+$('codexCompare').onclick=()=>changeEdits(false);
+$('codexUndo').onclick=()=>changeEdits(true);
 $('load').onclick=()=>$('file').click();
 $('youtube').onclick=()=>{
   $('linkDialog').showModal();
@@ -605,7 +793,7 @@ $('position').onchange=e=>{
   setPosition(group?.time??now,e.target.value==='auto'?null:Number(e.target.value));
 };
 function showNeck(){
-  $('neck').hidden=!tab.groups.length;
+  $('neck').hidden=!tab.groups.length || !!codexEdits.get(positionKey())?.enabled;
   changes=neckPositions();
   const select=$('position');
   select.replaceChildren(new Option('Auto','auto'));
@@ -752,7 +940,8 @@ function renderTab(){
   activeRow=-1; sync();
 }
 $('export').onclick=()=>measure('export',()=>{
-  const title=$('title').textContent+' - '+modelName+' - '+names[part]+(channel()==='both'?'':' - '+$('channel').selectedOptions[0].text);
+  const edited=codexEdits.get(positionKey())?.enabled;
+  const title=$('title').textContent+' - '+modelName+' - '+names[part]+(channel()==='both'?'':' - '+$('channel').selectedOptions[0].text)+(edited?' - Codex':'');
   const text=tabText({
     title, tuning, capo, groups:tab.groups, key:referenceKey(),
     notes:showNotes.checked?attacks:null,
@@ -765,6 +954,7 @@ $('export').onclick=()=>measure('export',()=>{
 });
 window.onresize=()=>{if(track)redraw();if(tab)renderTab()};
 window.addEventListener('pagehide', event=>{
+  if(codexJob)fetch(codexJob,{method:'DELETE',headers:{'X-Fretline':'local'},keepalive:true}).catch(()=>{});
   if(!event.persisted && track && track.id!=='demo') {
     fetch('/track/'+track.id,{method:'DELETE',headers:{'X-Fretline':'local'},keepalive:true}).catch(()=>{});
   }

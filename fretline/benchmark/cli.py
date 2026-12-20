@@ -38,8 +38,12 @@ def main(argv=None):
     moises.add_argument("--end", type=float, required=True)
     moises.add_argument("--labels", type=Path)
     album = datasets.add_parser("albumdb", help="Individual guitars from full rock songs")
-    album.add_argument("root", nargs="?", type=Path, default=Path(".benchmark/datasets/albumdb"))
-    album.add_argument("--download", action="store_true", help="Fetch two complete songs (~890 MB)")
+    album.add_argument("root", nargs="?", type=Path)
+    album.add_argument("--holdout", action="store_true", help="Prepare two separate validation songs")
+    album.add_argument("--download", action="store_true", help="Fetch dev (~890 MB) or holdout (~835 MB)")
+    classical = datasets.add_parser("guitarduets", help="Classical duets without stereo cues")
+    classical.add_argument("root", nargs="?", type=Path, default=Path(".benchmark/datasets/guitarduets"))
+    classical.add_argument("--download", action="store_true", help="Fetch only Real/test (~95 MB)")
     duet = commands.add_parser("duet", help="Preview a two-way split or score controlled duets")
     modes = duet.add_subparsers(dest="mode", required=True)
     preview = modes.add_parser("preview", help="Split a section of a stereo electric guitar stem")
@@ -51,6 +55,10 @@ def main(argv=None):
     bench.add_argument("real", type=Path)
     bench.add_argument("output", type=Path)
     bench.add_argument("--weights", type=Path)
+    sections = commands.add_parser("sections", help="Experimentally split cached electric stems by tone and position")
+    sections.add_argument("cached", type=Path, help="Fresh multi-guitar run with song/mega folders")
+    sections.add_argument("out", type=Path, help="New folder for external estimates")
+    sections.add_argument("--follow", action="store_true", help="Follow a sustained center part across a tone change")
     songs = commands.add_parser("multiguitar", help="Follow individual guitar parts through whole songs")
     songs.add_argument("manifest", type=Path)
     songs.add_argument("out", type=Path)
@@ -58,8 +66,10 @@ def main(argv=None):
     source.add_argument("--weights", type=Path)
     source.add_argument("--cached", type=Path, help="Earlier run containing song/mega WAVs")
     source.add_argument("--external", type=Path, help="One folder per song with estimated guitar WAVs")
+    source.add_argument("--mono-duet", action="store_true", help="Score a two-guitar mono mix without Mega")
     songs.add_argument("--filter", type=float, choices=[0, .5, .6], default=.5)
     songs.add_argument("--subset", choices=["dev", "holdout"], default="dev")
+    songs.add_argument("--guided", action="store_true", help="Test automatically selected audio examples")
     args = parser.parse_args(argv)
     os.environ.setdefault("NUMBA_CACHE_DIR", str(Path(".benchmark/cache/numba").resolve()))
     if args.command == "prepare":
@@ -70,6 +80,12 @@ def main(argv=None):
         return 0
     if args.out.exists():
         parser.error("Choose a new output directory. Existing runs are preserved.")
+    if args.command == "sections":
+        from fretline.separation.parts.sections import render
+
+        render(args.cached, args.out, follow=args.follow)
+        print(args.out)
+        return 0
     if args.command == "multiguitar":
         run_songs(args, parser)
         return 0
@@ -92,9 +108,15 @@ def prepare_dataset(args):
 
         labels = json.loads(args.labels.read_text(encoding="utf-8-sig")) if args.labels else None
         return moises.prepare(args.song, args.output, args.start, args.end, labels)
+    if args.dataset == "guitarduets":
+        from .datasets import guitarduets
+
+        return guitarduets.prepare(args.root, args.download)
     from .datasets import albumdb
 
-    return albumdb.prepare_album(args.root, args.download)
+    directory = "albumdb-holdout" if args.holdout else "albumdb"
+    root = args.root or Path(".benchmark/datasets") / directory
+    return albumdb.prepare_album(root, args.download, holdout=args.holdout)
 
 
 def run_duet(args, parser):
@@ -122,12 +144,14 @@ def run_songs(args, parser):
     from .multiguitar.report import write
     from .multiguitar.runner import run
 
+    if args.guided and not (args.mono_duet or args.cached):
+        parser.error("Use --guided with --mono-duet or --cached")
     if args.weights:
         if not args.weights.is_file():
             parser.error("Specify an existing Mega checkpoint")
         mega.WEIGHTS = args.weights
     result = run(args.manifest, args.out, cached=args.cached, external=args.external,
-                 threshold=args.filter, subset=args.subset)
+                 threshold=args.filter, subset=args.subset, mono_duet=args.mono_duet, guided=args.guided)
     write(result, args.out)
     print(args.out / "index.html")
 

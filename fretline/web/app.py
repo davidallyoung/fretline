@@ -2,7 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Timer
+from threading import Lock, Timer
 from time import perf_counter
 from uuid import uuid4
 
@@ -16,11 +16,13 @@ from fretline.audio.io import MAX_SECONDS, decode
 from fretline.paths import ROOT, SESSION_DIR
 from fretline.tablature.fingering import FRETS
 from fretline.tracks import Track, describe_mix, prepare_tracks, standard
+from fretline.transcription import codex
 from fretline.web.server import StudioServer, own_session, studio_port
 
 app = Flask(__name__, static_folder=ROOT / "static")
 app.config["MAX_CONTENT_LENGTH"] = 300 * 1024 * 1024
 worker = ThreadPoolExecutor(max_workers=1)
+codex_session = Lock()
 tracks = {}
 startup = None
 
@@ -129,6 +131,8 @@ def release(key):
     if key not in ("demo", "current"):
         track = tracks.pop(key, None)
         if track is not None:
+            if track.codex_job:
+                track.codex_job.stop.set()
             # Wait for any queued analysis of the previous song to finish.
             worker.submit(cleanup, track.folder)
     return {}, 200
@@ -161,6 +165,54 @@ def audio(key, kind):
     return send_file(track.part_path(kind), mimetype="audio/wav", conditional=True)
 
 
+def tab_tuning(data):
+    tuning = data.get("tuning", standard)
+    capo = data.get("capo", 0)
+    if (not isinstance(tuning, list) or len(tuning) != 6 or
+            any(type(p) is not int or not 28 <= p <= 75 for p in tuning)
+            or type(capo) is not int or not 0 <= capo <= 12):
+        abort(400, "Invalid tuning or capo.")
+    return tuning, capo
+
+
+@app.post("/codex/<key>")
+def codex_stem(key):
+    track = get_track(key)
+    data = request.get_json()
+    if not isinstance(data, dict) or data.get("sendStem") is not True or "startMs" in data or "endMs" in data:
+        abort(400, "Confirm sending the full guitar stem to Codex.")
+    part = data.get("part")
+    if not isinstance(part, str) or part not in track.stems or not (
+            part in {"guitar", "electric-guitar", "acoustic-guitar", "left", "center", "right"}
+            or track.stems[part].get("primary")):
+        abort(400, "Select a guitar stem.")
+    channel = data.get("channel")
+    if channel not in ("both", "0", "1"):
+        abort(400, "Choose a channel.")
+    tuning, capo = tab_tuning(data)
+    if not codex_session.acquire(blocking=False):
+        abort(409, "Codex is already transcribing a stem.")
+    try:
+        job = codex.StemJob(track.part_path(part), channel, tuning, capo, track.codex_job)
+        track.codex_job = job
+        future = worker.submit(job.run)
+    except Exception:
+        codex_session.release()
+        raise
+    future.add_done_callback(lambda _: codex_session.release())
+    return {"job": job.id}, 202
+
+
+@app.route("/codex/<key>/<job_id>", methods=["GET", "DELETE"])
+def codex_status(key, job_id):
+    job = get_track(key).codex_job
+    if job is None or job.id != job_id:
+        abort(404, "This Codex session is no longer available.")
+    if request.method == "DELETE":
+        job.stop.set()
+    return job.status
+
+
 @app.post("/run/<key>")
 def run(key):
     track = get_track(key)
@@ -178,18 +230,13 @@ def run(key):
         abort(400, "Choose a note detection mode.")
     if threshold not in (0, .5, .6):
         abort(400, "Choose an available note filter.")
-    tuning = data.get("tuning", standard)
-    capo = data.get("capo", 0)
+    tuning, capo = tab_tuning(data)
     if mode not in ("split", "tab") or channel not in ("both", "0", "1"):
         abort(400)
     if mode == "tab" and (not isinstance(part, str) or part not in track.stems):
         abort(400, "Choose a separated track first.")
     if mode == "split" and track.stems:
         abort(409, "These stems are already available. Reload to refresh the list.")
-    if (not isinstance(tuning, list) or len(tuning) != 6 or
-            any(type(p) is not int or not 28 <= p <= 75 for p in tuning)
-            or type(capo) is not int or not 0 <= capo <= 12):
-        abort(400, "Invalid tuning or capo.")
     positions = data.get("positions", [])
     if not isinstance(positions, list):
         abort(400, "Expected a list of neck position changes.")

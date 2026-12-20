@@ -58,9 +58,25 @@ Use one launcher per checkout. After a dependency update, close Fretline and rep
 
 Treat the tab as a draft. A bend can appear as several notes, and another instrument can leak into a stem. [See how the analysis works](docs/analysis.md).
 
+### Find a guitar part
+
+When **Separate tracks** finds distinct electric parts, each gets a waveform and an estimated role. Select the name to listen at your current position, or press the orange timestamp to play a passage where the part stands out. Short solos stay visible even when their average volume is low.
+
+**Advanced guitar options** lets you switch between **Tone and timing** and **Audio-guided** at the same song time. The second method uses examples from this recording. Generate a tab for the selected version before comparing fingerings. **Left**, **Center** and **Right** play the broader stereo positions. If the splitter lacks enough evidence for individual parts, try those positions or the combined **Electric guitar** stem.
+
+### Transcribe a full stem with Codex
+
+Select a guitar stem, set the tuning and capo, then click **Transcribe full stem** once. This starts online processing immediately, regardless of the playhead. The button shows the maximum number of Codex sessions for that stem. It requires a signed-in Codex CLI on your PATH with an audio-capable model. **Generate tab** still runs locally without Codex.
+
+Fretline skips silence and by default processes one section at a time. **Stop after section** prevents further requests. Resume the same stem with the same channel, tuning and capo before starting another Codex job. Completed sections from an interrupted run can be reused while the track remains loaded.
+
+For [experimental speed settings](docs/benchmarks/effort.md), set `FRETLINE_CODEX_WORKERS` to `2` or `3` before launching the studio. **Stop after active sections** lets those requests finish. Each active section uses its own Codex session and counts toward usage limits. The studio assembles replies in song order. Set `FRETLINE_CODEX_EFFORT` to `low`, `medium`, `high`, `xhigh` or `max` to request a supported reasoning level. Leave it unset to use the CLI default. These settings do not edit the CLI configuration.
+
+The new tab appears when the entire stem is ready. **Show local tab** compares versions. **Undo** discards the Codex result. Filters and neck guidance apply to the local version. Export TXT before reloading or switching songs. The [blind transcription results](docs/benchmarks/codex.md) cover short clips. Accuracy across whole stems still needs evaluation.
+
 ### What stays on this computer?
 
-Audio analysis runs locally. The guitar note model ships with Fretline. Downloaded separation weights live in `.models` and working audio lives in `.session`. New imports are temporary. YouTube imports contact YouTube, and optional Aspire diagnostics go to a local dashboard.
+Separation and ordinary tab generation run locally. Clicking **Transcribe full stem** sends mono audio from the selected stem, tuning information and requested audio measurements through the configured Codex CLI. The request omits the song title, file path and existing tab. Your provider's data policies apply. The guitar note model ships with Fretline. Downloaded separation weights live in `.models` and working audio lives in `.session`. New imports are temporary. YouTube imports contact YouTube, and optional Aspire diagnostics go to a local dashboard.
 
 To stop the desktop studio, wait for processing to finish and close the window. Closing a browser tab leaves its server running.
 

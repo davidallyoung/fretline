@@ -117,6 +117,23 @@ label{display:block;color:#b9bac3;font-size:13px;font-weight:500}
 [aria-pressed=true] .mini{opacity:1;filter:brightness(0) saturate(100%) invert(58%) sepia(71%) saturate(1500%) hue-rotate(330deg)}
 #parts h3,#parts summary{color:#b2b3bd;font-size:13px;font-weight:500;margin:18px 0 10px}
 #parts summary{cursor:pointer}
+#parts .guitarHeading{margin:22px 0 9px;font-size:16px;font-weight:600;color:var(--text)}
+.guitarGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.guitarCard{display:flex;align-items:center;gap:10px;border:1px solid #37383e;background:#212226;border-radius:10px;padding-right:12px}
+.guitarCard:has(.guitarPart[aria-pressed=true]){background:#362620;border-color:#c05a36}
+.guitarCard:has(.guitarPart:hover){border-color:#ff986e}
+.guitarPart{flex:1;min-width:0;padding:11px 6px 11px 14px;display:grid;grid-template-columns:138px minmax(0,1fr);justify-content:start;text-align:left;font-weight:600}
+.partName small{display:block;font-size:12px;color:#bcbcc5;font-weight:400;margin-top:3px}
+.partWave{position:relative;display:flex;min-width:0}
+.cueMarker{position:absolute;background:#ff996d;top:-2px;bottom:-2px;width:2px;border-radius:1px}
+.jumpCue{font:600 13px var(--mono);gap:5px;border-radius:7px;height:32px;padding:0 10px;color:#ffae89;background:#ff8e5b10;border:1px solid #ff996d38}
+.jumpCue svg{width:13px;height:13px}
+.jumpCue:hover{background:#ff8e5b2b}
+#parts .guitarOptions summary{color:#d3d3da;margin-bottom:0}
+.guitarOptions .method{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:14px 0;color:var(--text);font-size:14px}
+.guitarOptions select{width:auto}
+@media(max-width:860px){.guitarGrid{grid-template-columns:1fr}}
+@media(max-width:460px){.guitarPart{grid-template-columns:minmax(104px,1.8fr) minmax(30px,1fr);padding-left:10px;font-size:13px}.guitarCard{gap:3px;padding-right:8px}.jumpCue{padding:0 6px}}
 .workspace+.settings,.settings{display:grid;grid-template-columns:1fr 1.2fr 1fr 1fr;align-items:center;gap:16px}
 .settings h2{grid-column:1/-1}
 .settings .config{grid-row:2;grid-column:1/3}
@@ -125,6 +142,13 @@ label{display:block;color:#b9bac3;font-size:13px;font-weight:500}
 .settings #filterRow{grid-column:2}
 .settings #channelRow[hidden]+#filterRow{grid-column:1/3}
 .settings #generate{grid-column:4}
+#codexBar{grid-column:1/-1;border-top:1px solid var(--border);padding-top:16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:14px}
+#codexBar>div{flex:1 1 240px}
+#codexUsage,#codexStatus{font-size:13px;color:#b9bac3;margin:5px 0 0}
+#codexStatus{color:#ffb697}
+#codexStatus:empty{display:none}
+.beta{font-size:12px;color:#ffb697;margin-left:6px}
+@media(max-width:550px){#codexSend,#codexStop{width:100%}}
 #keyEstimate{margin-top:5px;color:#ffb697;font-size:13px}
 .riffHint{font-size:13px;color:#b9bac3;margin:-3px 0 12px}
 .review,#compare,#audition{display:flex;align-items:center;gap:12px}

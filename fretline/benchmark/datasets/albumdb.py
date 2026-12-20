@@ -1,37 +1,18 @@
 """Prepare full songs from the mixed stems of AlbumDB (CC BY 4.0)."""
-from hashlib import sha256
 import json
 from pathlib import Path
-from urllib.request import Request, urlopen
-import zlib
 
 import numpy as np
 import soundfile as sf
 
 from fretline.audio import SR
+from .archive import acquire
 
 URL = "https://zenodo.org/records/19683001/files/stems_mixed.zip"
 INDEX = Path(__file__).with_name("albumdb.json")
 
 
-def acquire(path, entry, download):
-    if not path.exists() and download:
-        start, length = entry["offset"], entry["length"]
-        request = Request(URL, headers={"Range": f"bytes={start}-{start+length-1}"})
-        with urlopen(request, timeout=120) as response:
-            if response.status != 206:
-                raise ValueError("Byte ranges unavailable, supply extracted AlbumDB stems locally")
-            compressed = response.read(length)
-        audio = zlib.decompressobj(-15).decompress(compressed, entry["size"] + 1)
-        if sha256(audio).hexdigest() != entry["sha256"]:
-            raise ValueError(f"SHA-256 mismatch for {path.name}")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(audio)
-    if sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
-        raise ValueError(f"SHA-256 mismatch for {path.name}")
-
-
-def prepare(root, songs, download=False, labels=None):
+def prepare(root, songs, download=False, labels=None, *, split="dev"):
     manifest = []
     for song in songs:
         directory = root / "stems_mixed" / song["directory"]
@@ -39,7 +20,7 @@ def prepare(root, songs, download=False, labels=None):
         mix = None
         for name, entry in song["files"].items():
             path = directory / name
-            acquire(path, entry, download)
+            acquire(path, entry, URL, download)
             data, rate = sf.read(path, always_2d=True)
             if mix is None:
                 mix = np.zeros_like(data)
@@ -59,7 +40,7 @@ def prepare(root, songs, download=False, labels=None):
         scale = .98 / np.max(np.abs(mix))
         output = root / (song["id"] + ".wav")
         sf.write(output, mix * scale, SR, subtype="PCM_24")
-        manifest.append(dict(id=song["id"], title=song["directory"][3:], split="dev",
+        manifest.append(dict(id=song["id"], title=song["directory"][3:], split=split,
                              provenance="Tom McKenzie, Eloi Moliner and Alec Wright, AlbumDB "
                                         "19683001, CC BY 4.0, sum of mixed stems",
                              mix=output.name, gain=float(scale), guitars=targets))
@@ -68,7 +49,10 @@ def prepare(root, songs, download=False, labels=None):
     return path
 
 
-def prepare_album(root, download=False):
+def prepare_album(root, download=False, *, holdout=False):
+    if holdout:
+        songs = json.loads(INDEX.with_name("albumdb_holdout.json").read_text(encoding="utf-8"))
+        return prepare(root, songs, download, split="holdout")
     songs = json.loads(INDEX.read_text(encoding="utf-8"))
     labels = json.loads(INDEX.with_name("albumdb_notes.json").read_text(encoding="utf-8"))
     return prepare(root, songs, download, labels)
