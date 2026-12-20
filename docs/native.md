@@ -26,6 +26,20 @@ $env:FRETLINE_MODELS = 'D:\Fretline\models'
 
 The setup script sets process environment variables for the current shell. In new shells, set any custom paths again. Use `./tools/Start.ps1 -Mode server` for the loopback server alone. The default address is [127.0.0.1:7861](http://127.0.0.1:7861). Stop the server with Ctrl+C.
 
+## YouTube imports
+
+Local files and the demo work without a downloader. For permitted public videos, run the following once in the same PowerShell environment used for native setup. Restart the studio afterward.
+
+```powershell
+./tools/Setup.ps1 -WithYouTube -NoBuild
+```
+
+This installs [yt-dlp 2026.12.12 for Windows x64](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) into the selected model directory and verifies its SHA-256 digest. The optional executable bundles Python internally. It runs as a separate process only for YouTube imports. A system Python installation is unnecessary. To check the pinned file offline, add `-Offline` to the command.
+
+To use an independently managed release, set `FRETLINE_YTDLP` to the absolute path of the executable before starting the studio. For a Python-free setup, omit `-WithYouTube` and use local files or install [youtubedr](https://github.com/kkdai/youtube/releases/tag/v2.10.8). Some videos return HTTP 403 with youtubedr even when metadata is available.
+
+The studio checks `FRETLINE_YTDLP`, then `FRETLINE_YOUTUBEDR`, then `yt-dlp.exe` in the model directory, then `youtubedr` on PATH. Set only one override. The selected helper handles the request once. Fretline does not supply browser cookies or retry a restricted video with another helper.
+
 ## Offline checks
 
 With all assets present, verify them without downloading or building. Use an absolute `ORT_DYLIB_PATH` if ONNX Runtime lives outside the model folder.

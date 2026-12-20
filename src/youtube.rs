@@ -91,56 +91,130 @@ impl Video {
     }
 }
 
-fn command(action: &str) -> Command {
-    let mut process =
-        Command::new(std::env::var_os("FRETLINE_YOUTUBEDR").unwrap_or_else(|| "youtubedr".into()));
+fn command(executable: &Path) -> Command {
+    let mut process = Command::new(executable);
     #[cfg(windows)]
     process.creation_flags(0x08000000);
-    process.arg(action).kill_on_drop(true);
+    process
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true);
     process
 }
 
 async fn run(cmd: &mut Command) -> Result<Vec<u8>> {
-    let result = cmd
-        .output()
-        .await
-        .context("Install youtubedr to import a YouTube video, or load a local file.")?;
+    let result = cmd.output().await.context(
+        "Check the YouTube helper path or run tools/Setup.ps1 -WithYouTube. You can also load a local file.",
+    )?;
     if result.status.success() {
         return Ok(result.stdout);
     }
-    let error = String::from_utf8_lossy(&result.stderr).to_ascii_lowercase();
+    bail!(failure(&result.stderr))
+}
+
+fn failure(stderr: &[u8]) -> &'static str {
+    let error = String::from_utf8_lossy(stderr).to_ascii_lowercase();
     if ["sign in", "private video", "members-only"]
         .iter()
         .any(|x| error.contains(x))
     {
-        bail!("YouTube requires sign-in for this request. Load an audio file instead.");
+        return "YouTube requires sign-in for this request. Load an audio file instead.";
+    }
+    if error.contains("403 forbidden")
+        || error.contains("403: forbidden")
+        || error.contains("status code: 403")
+    {
+        return "YouTube declined the audio download. Check for a helper update or load a local file.";
     }
     if error.contains("unavailable") || error.contains("not available") {
-        bail!("YouTube didn't make this audio available. Try another public video or load a file.");
+        return "YouTube didn't make this audio available. Try another public video or load a file.";
     }
-    bail!(FAILED)
+    FAILED
 }
 
-pub async fn fetch(link: &str, source: &Path) -> Result<String> {
+async fn youtubedr(executable: &Path, url: &str, source: &Path) -> Result<String> {
+    let info = run(command(executable).args(["info", "--format", "json", url])).await?;
+    let video: Video = serde_json::from_slice(&info).context(FAILED)?;
+    let tag = video.stream()?.to_string();
+    run(command(executable)
+        .args(["download", "--quality", &tag, "--directory"])
+        .arg(source.parent().context(FAILED)?)
+        .arg("--filename")
+        .arg(source.file_name().context(FAILED)?)
+        .arg(url))
+    .await?;
+    Ok(video.title)
+}
+
+async fn yt_dlp(executable: &Path, url: &str, source: &Path) -> Result<String> {
+    // Keep the user's directory out of the output template, which interprets percent signs.
+    let output = run(command(executable)
+        .current_dir(source.parent().context(FAILED)?)
+        .args([
+            "--ignore-config",
+            "--no-plugin-dirs",
+            "--no-cache-dir",
+            "--no-playlist",
+            "--no-progress",
+            "--no-simulate",
+            "--encoding",
+            "utf-8",
+            "--fixup",
+            "never",
+            "--socket-timeout",
+            "15",
+            "--retries",
+            "1",
+            "--extractor-retries",
+            "1",
+            "--fragment-retries",
+            "1",
+            "--max-filesize",
+            "300M",
+            "--match-filters",
+            "duration >= 1 & duration <= 600 & !is_live & !is_upcoming",
+            "--format",
+            "bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio",
+            "--print",
+            "after_move:%(title)j",
+            "--output",
+        ])
+        .arg(source.file_name().context(FAILED)?)
+        .args(["--", url]))
+    .await?;
+    downloaded_title(&output)
+}
+
+fn downloaded_title(output: &[u8]) -> Result<String> {
+    // A recording rejected by the duration filter can still yield a successful exit.
+    ensure!(!output.trim_ascii().is_empty(), LIMITS);
+    serde_json::from_slice(output).context(FAILED)
+}
+
+pub async fn fetch(link: &str, source: &Path, models: &Path) -> Result<String> {
     let id = video_id(link)?;
     let url = format!("https://www.youtube.com/watch?v={id}");
     tokio::time::timeout(Duration::from_secs(180), async {
-        let info = run(command("info").args(["--format", "json", &url])).await?;
-        let video: Video = serde_json::from_slice(&info).context(FAILED)?;
-        let tag = video.stream()?.to_string();
-        run(command("download")
-            .args(["--quality", &tag, "--directory"])
-            .arg(source.parent().context(FAILED)?)
-            .arg("--filename")
-            .arg(source.file_name().context(FAILED)?)
-            .arg(&url))
-        .await?;
+        let installed = models.join("yt-dlp.exe");
+        let title = if let Some(path) = std::env::var_os("FRETLINE_YTDLP") {
+            let path = Path::new(&path);
+            ensure!(
+                path.is_absolute(),
+                "Use an absolute path for FRETLINE_YTDLP."
+            );
+            yt_dlp(path, &url, source).await?
+        } else if let Some(path) = std::env::var_os("FRETLINE_YOUTUBEDR") {
+            youtubedr(Path::new(&path), &url, source).await?
+        } else if installed.is_file() {
+            yt_dlp(&std::path::absolute(installed)?, &url, source).await?
+        } else {
+            youtubedr(Path::new("youtubedr"), &url, source).await?
+        };
         let bytes = tokio::fs::metadata(source).await.context(FAILED)?.len();
         ensure!((1..=MAX).contains(&bytes), LIMITS);
-        Ok(if video.title.is_empty() {
+        Ok(if title.trim().is_empty() {
             "YouTube audio".into()
         } else {
-            video.title
+            title
         })
     })
     .await
@@ -150,6 +224,25 @@ pub async fn fetch(link: &str, source: &Path) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reads_only_one_completed_download() {
+        assert_eq!(
+            downloaded_title("\"Guitar \\\"solo\\\" 🎸\"\r\n".as_bytes()).unwrap(),
+            "Guitar \"solo\" 🎸"
+        );
+        assert_eq!(downloaded_title(b"\n").unwrap_err().to_string(), LIMITS);
+        assert!(downloaded_title(b"\"first\"\n\"second\"").is_err());
+        assert!(downloaded_title(b"unexpected output").is_err());
+    }
+
+    #[test]
+    fn distinguishes_restrictions_without_exposing_helper_output() {
+        assert!(failure(b"Sign in first").contains("sign-in"));
+        assert!(failure(b"unexpected status code: 403").contains("declined"));
+        assert!(failure(b"HTTP Error 403: Forbidden").contains("declined"));
+        assert_eq!(failure(b"HTTP error for private-song-403"), FAILED);
+    }
+
     #[test]
     fn one_video_only() {
         for link in [

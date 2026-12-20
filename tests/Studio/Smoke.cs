@@ -210,13 +210,33 @@ internal static class Smoke
         {
             await page.ClickAsync("#youtube");
             await page.FillAsync("#link", link);
-            await page.ClickAsync("#linkForm button[type=submit]");
-            await Expect(page.Locator("#split")).ToBeVisibleAsync(new() { Timeout = 195000 });
+            var imported = await page.RunAndWaitForResponseAsync(
+                () => page.ClickAsync("#linkForm button[type=submit]"), r => r.Url.EndsWith("/load"),
+                new() { Timeout = 315000 });
+            if (!imported.Ok)
+                throw new InvalidDataException($"YouTube import returned {imported.Status} {await imported.TextAsync()}");
+            var track = await imported.JsonAsync() ?? throw new InvalidDataException("No YouTube track.");
+            string id = track.GetProperty("id").GetString()!;
+            string title = track.GetProperty("title").GetString()!;
+            double seconds = track.GetProperty("mix").GetProperty("duration").GetDouble();
+            Check(!string.IsNullOrWhiteSpace(title) && seconds is >= 1 and <= 600, "Invalid imported recording.");
+            await Expect(page.Locator("#split")).ToBeVisibleAsync();
+            await Expect(page.Locator("#title")).ToHaveTextAsync(title);
+            await page.WaitForFunctionAsync("""
+                ({id,seconds}) => {
+                    const audio = document.querySelector('audio');
+                    return audio.currentSrc.endsWith('/audio/' + id + '/mix') &&
+                        audio.readyState >= 1 && Math.abs(audio.duration - seconds) < .05;
+                }
+                """, new { id, seconds });
+            Console.WriteLine($"Imported and loaded {seconds:F3} seconds of YouTube audio.");
             await Expect(page.Locator("#meta")).ToContainTextAsync("YouTube");
             await page.ClickAsync("#split");
             await Expect(page.Locator("#generate")).ToBeEnabledAsync(new() { Timeout = 180000 });
             await page.ClickAsync("#generate");
             await Workflow.Frame(page, Workflow.Rendered);
+            Check((await page.GetAttributeAsync("#stem", "href"))?.StartsWith($"/audio/{id}/mega/") == true,
+                "Generated tab used a different track.");
             await Reset(page);
         }
     }

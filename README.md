@@ -20,7 +20,7 @@ At 1.24 seconds, try the open high E string. Then play the same E4 at fret 5 on 
 
 ## Fresh installation
 
-This branch runs a Rust backend on Windows x64. Follow the [native setup guide](docs/native.md) for PowerShell 7, Rust, the MSVC C++ tools and LibTorch 2.8.0. Choose the CPU or CUDA 12.8 Release SDK. Review the [model terms](THIRD_PARTY.md#models) before downloading weights. Allow several GB for native libraries and around 3.4 GB of temporary space per three minutes of music.
+Fretline runs a Rust backend on Windows x64. Follow the [native setup guide](docs/native.md) for PowerShell 7, Rust, the MSVC C++ tools and LibTorch 2.8.0. Choose the CPU or CUDA 12.8 Release SDK. Review the [model terms](THIRD_PARTY.md#models) before downloading weights. Allow several GB for native libraries and around 3.4 GB of temporary space per three minutes of music.
 
 ```powershell
 ./tools/Setup.ps1 -LibTorchZip 'D:\Downloads\libtorch.zip'
@@ -31,7 +31,7 @@ Double-click **Fretline.cmd** to reopen the local studio in your browser. For a 
 
 ## Bring a song
 
-1. **Load song** or drop in a WAV, MP3, FLAC or M4A. Use a recording from one second to ten minutes long, up to 300 MB. For an authorized single-video import, **YouTube** also needs [youtubedr v2.10.8](https://github.com/kkdai/youtube/releases/tag/v2.10.8) on PATH or an absolute executable path in `FRETLINE_YOUTUBEDR`.
+1. **Load song** or drop in a WAV, MP3, FLAC or M4A. Use a recording from one second to ten minutes long, up to 300 MB. For an authorized public video, set up the [optional YouTube helper](docs/native.md#youtube-imports) and paste the link into **YouTube**. The default installation uses no Python. The optional yt-dlp executable contains its own Python runtime.
 2. Choose **Separate tracks**, then solo a stem. If two electric guitars overlap, try **Left**, **Center** and **Right** when available. Use the WAV link to save the selected stereo stem.
 3. Set the tuning and capo. Choose **Single line** for a solo or **Chords** for simultaneous notes, then **Generate tab**. If you hear extra notes, try **Balanced** and listen again. It can also remove quiet notes you want to keep.
 4. **Export TXT** before switching songs or closing Fretline. Turn on **Show notes** first to include pitches and times, even for notes that did not fit on the guitar.
@@ -66,7 +66,7 @@ See the [development guide](docs/development.md) for the optional local diagnost
 
 ## Checks
 
-The studio runs without Python or .NET. The independent API and Playwright test projects use the .NET 11 SDK and Chrome. After native setup, run the Rust tests and check the staged snapshot in an isolated studio.
+The Rust backend requires neither a Python installation nor .NET. The independent API and Playwright test projects use the .NET 11 SDK and Chrome. After native setup, run the Rust tests and check the staged snapshot in an isolated studio.
 
 ```powershell
 cargo test --locked --release -- --include-ignored

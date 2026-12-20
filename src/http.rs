@@ -94,7 +94,7 @@ async fn load(State(app): State<App>, req: Request) -> Data {
     {
         let data = body(req).await?;
         Some(
-            youtube::fetch(data["url"].as_str().unwrap_or(""), &source)
+            youtube::fetch(data["url"].as_str().unwrap_or(""), &source, &app.models)
                 .await
                 .map_err(|e| Error::bad(&e.to_string()))?,
         )
