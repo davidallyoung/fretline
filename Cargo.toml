@@ -1,0 +1,29 @@
+[package]
+name = "fretline"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+base64 = "0.22"
+anyhow = "1"
+axum = { version = "0.8", features = ["multipart"] }
+brotli = "9"
+bytemuck = "1"
+hound = "3"
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std","load-dynamic"] }
+rustfft = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip","preserve_order"] }
+sha2 = "0.11"
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread","macros","process","signal","io-util","fs","sync","time","net"] }
+tower-http = { version = "0.6", features = ["fs"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+strip = true

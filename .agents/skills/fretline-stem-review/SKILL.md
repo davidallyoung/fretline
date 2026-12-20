@@ -9,10 +9,10 @@ Use the same decoded mix and time interval for every candidate. Identify the tar
 
 ## Choose comparable outputs
 
-Read `fretline/separation/pipeline.py` for the supported part names. Match the user's selected track before drawing conclusions.
+Read `src/studio.rs` for the supported part names. Match the user's selected track before drawing conclusions.
 
-- `mega.py` checks 53 instrument categories. Inspect electric and acoustic separately. Some categories overlap, so summing every output will double-count sources. Check the activity filter when a part disappears.
-- `spatial.py` estimates stereo positions. Compare Left, Center and Right to the electric guitar estimate. These positions may contain more than one player. A stereo channel selection is a different operation. Check mono compatibility and signal energy before expecting spatial isolation.
+- `src/mega.rs` checks 53 instrument categories. Inspect electric and acoustic separately. Some categories overlap, so summing every output will double-count sources. Check the activity filter when a part disappears.
+- `src/analysis/spatial.rs` estimates stereo positions. Compare Left, Center and Right to the electric guitar estimate. These positions may contain more than one player. A stereo channel selection is a different operation. Check mono compatibility and signal energy before expecting spatial isolation.
 
 ## Compare by ear and by measurement
 
@@ -20,4 +20,4 @@ Check the sample rate, frame count, channels, peak level and timing against the 
 
 For tab quality compare the same detector, channel, tuning and filtering downstream. Use the sibling `fretline-tab-qa` skill for note errors. A quieter or thinner stem may also have lost the fundamental. Prefer the candidate that preserves the intended phrase.
 
-Run `uv run --no-sync python -m unittest tests.separation.test_stems tests.separation.test_spatial tests.test_tracks` for relevant changes. These tests exercise routing and signal handling. Verify model quality on actual output separately. When benchmarking, distinguish cached results, model loading and fresh inference. Preserve the user's saved track and avoid starting a full model download just to inspect existing stems.
+Run `.\tests\Verify.ps1 -WorkingTree` for relevant changes. These tests exercise routing and signal handling. Verify model quality on actual output separately. When benchmarking, distinguish cached results, model loading and fresh inference. Preserve the user's saved track and avoid starting a full model download just to inspect existing stems.

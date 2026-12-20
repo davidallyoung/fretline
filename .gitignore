@@ -28,3 +28,7 @@ node_modules/
 .aspire/
 dist/apphost/
 /Fretline.lnk
+/target/
+bin/
+obj/
+.scratch/

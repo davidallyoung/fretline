@@ -1,1 +1,0 @@
-"""Six-string guitar arrangements."""

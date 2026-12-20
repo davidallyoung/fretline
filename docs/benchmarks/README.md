@@ -1,5 +1,7 @@
 # Fretline benchmarks
 
+See [Python, .NET and Rust](backends.md) for the current end-to-end comparison. The research commands below use the historical checkout at `cd73a93`. Use that revision in a separate worktree for training, dataset preparation and replay.
+
 Choose the question first. The workflows measure different things and
 produce different reports.
 
