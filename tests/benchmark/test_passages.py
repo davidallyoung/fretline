@@ -10,7 +10,8 @@ import numpy as np
 import soundfile as sf
 
 from fretline.audio import SR
-from fretline.benchmark import auxiliary, compare, report, runner
+from fretline.benchmark.passages import compare, report, runner
+from fretline.benchmark.scoring import auxiliary
 
 
 class Benchmark(unittest.TestCase):
@@ -70,7 +71,7 @@ class Benchmark(unittest.TestCase):
 
     def test_missing_stem_is_failed_even_without_tab(self):
         self.case["mix"] = self.case["audio"]
-        with patch("fretline.benchmark.runner.mega.separate", return_value=[]):
+        with patch("fretline.benchmark.passages.runner.mega.separate", return_value=[]):
             base = self.capture("a", [])
         rows = base["cases"][0]["rows"]
         self.assertEqual(rows["sources"]["status"], "failed")

@@ -21,7 +21,7 @@ The [training script](../tools/train_guitar.py) uses two collections with [CC BY
 
 The script resamples audio, derives spectral features and turns MIDI annotations into onset and sustain targets. The first network uses the recordings alone. The second also uses randomly generated exercises with single notes, chords and repeated strokes. The third learns from the recordings with six additional targets, one for attacks on each string. Its overall attack score helps verify pitches. The fingering search still chooses the strings. Only learned parameters and normalization statistics ship with Fretline. No user audio is involved.
 
-Use the [benchmark](benchmark.md) with unchanged scoring and filter settings. Development results informed model and decoder choices. Report the holdout separately. It includes players 04–05 performing chart 3 in each style, plus electric takes 10–12. The electric takes share a player across splits. The full set combines development and holdout. Scores measure exact pitch and attack timing within 50 ms. They do not establish correct sustain, technique or a player's original fingering.
+Use the [benchmark](benchmarks/passages.md) with unchanged scoring and filter settings. Development results informed model and decoder choices. Report the holdout separately. It includes players 04–05 performing chart 3 in each style, plus electric takes 10–12. The electric takes share a player across splits. The full set combines development and holdout. Scores measure exact pitch and attack timing within 50 ms. They do not establish correct sustain, technique or a player's original fingering.
 
 ## Results on direct guitar
 
@@ -56,11 +56,11 @@ Five alternating passes per detector reproduced the All detections counts exactl
 
 ## Reproduce training
 
-Prepare the [extended dataset](benchmark-real.md) locally and run the following from the repository root with the CUDA environment active.
+Prepare the [extended dataset](benchmarks/real.md) locally and run the following from the repository root with the CUDA environment active.
 
 ```powershell
-python -m fretline.benchmark.real --extended
-python -m tools.train_guitar
+python -m fretline.benchmark prepare real --extended
+python -m tools.train_guitar --dataset .benchmark/datasets/real
 ```
 
 The script verifies the inputs and trains each network for 5,400 updates. It writes a new model to `.benchmark/training/guitar.npz`, leaving the bundled model in place. The first training run used a half-precision feature cache. The combined script computes features directly and releases the first dataset before building the larger string dataset. Numerical precision and GPU operations can change learned values between runs. Test a replacement in a separate checkout with the same benchmark recordings and settings. The benchmark fingerprints the model bytes along with the production code.

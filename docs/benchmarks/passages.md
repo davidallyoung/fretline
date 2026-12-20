@@ -1,21 +1,26 @@
 # Measure transcription quality
 
+[All benchmarks](README.md)
+
 A guitarist can lose part of a chord even when attack timing improves. Compare
 the played pitches, attacks, fingering, metronome, key and separation individually.
 Start with the passages below, then add a clip where you hear a problem.
 
+For whole rock songs, [score individual electric guitar takes](multiguitar.md)
+against the original multitracks and replay the tab at any section.
+
 ## Check the current app
 
-Follow [setup](../README.md#fresh-installation), include `--group smoke` for
+Follow [setup](../../README.md#fresh-installation), include `--group smoke` for
 the optional Chrome test, then run these PowerShell commands from the repo root.
 The generated suite needs no recordings or separation weights.
 
 ```powershell
 $python = ".\.venv\Scripts\python.exe"
-& $python -m fretline.benchmark.fixtures
-$clips = ".benchmark/generated/manifest.json"
-& $python -m fretline.benchmark run $clips .benchmark/quick/base
-Start-Process .benchmark/quick/base/index.html
+& $python -m fretline.benchmark prepare generated
+$clips = ".benchmark/datasets/generated/manifest.json"
+& $python -m fretline.benchmark run $clips .benchmark/runs/passages/quick/base
+Start-Process .benchmark/runs/passages/quick/base/index.html
 ```
 
 Each `run` writes a standalone **Tab quality** report. It counts the notes and
@@ -30,10 +35,10 @@ with **Strong only** (0.6). The second unfiltered run measures ordinary
 variation. Each filter has its own results page linked from the comparison.
 
 ```powershell
-& $python -m fretline.benchmark run $clips .benchmark/quick/repeat
-& $python -m fretline.benchmark run $clips .benchmark/quick/strict --filter 0.6
-& $python -m fretline.benchmark compare .benchmark/quick/base .benchmark/quick/strict .benchmark/quick/review --repeat .benchmark/quick/repeat
-Start-Process .benchmark/quick/review/index.html
+& $python -m fretline.benchmark run $clips .benchmark/runs/passages/quick/repeat
+& $python -m fretline.benchmark run $clips .benchmark/runs/passages/quick/strict --filter 0.6
+& $python -m fretline.benchmark compare .benchmark/runs/passages/quick/base .benchmark/runs/passages/quick/strict .benchmark/runs/passages/quick/review --repeat .benchmark/runs/passages/quick/repeat
+Start-Process .benchmark/runs/passages/quick/review/index.html
 ```
 
 The default `quick` subset runs both Single line (`melody`) and Chords on
@@ -46,29 +51,29 @@ selecting cases. Keep related takes together across manifests too.
 
 ## Real recording and full pipeline
 
-Read the [recording sources, licenses and acquisition notes](benchmark-real.md)
+Read the [recording sources, licenses and acquisition notes](real.md)
 before downloading. The extended set scores pitches on 12 electric and 30
 acoustic recordings. It also includes four rhythm-only or partially labeled
 recordings. MVSep Mega runs on paired mixes of the 12 electric takes.
-Review [model terms](../THIRD_PARTY.md#models)
+Review [model terms](../../THIRD_PARTY.md#models)
 before using `--mega`. The app downloads weights on first use. To reuse another
 checkout's checkpoint, append `--weights C:\path\to\mega.ckpt` to each run.
 The production loader verifies the SHA-256. Omit `--clicks` on machines
 without Chrome and Playwright.
 
 ```powershell
-& $python -m fretline.benchmark.real --download --extended
-$clips = ".benchmark/real/extended.json"
-& $python -m fretline.benchmark run $clips .benchmark/full/base --subset all --mega --clicks
-Start-Process .benchmark/full/base/index.html
+& $python -m fretline.benchmark prepare real --download --extended
+$clips = ".benchmark/datasets/real/extended.json"
+& $python -m fretline.benchmark run $clips .benchmark/runs/passages/full/base --subset all --mega --clicks
+Start-Process .benchmark/runs/passages/full/base/index.html
 ```
 
 To repeat the optional filter experiment on these recordings, run
 
 ```powershell
-& $python -m fretline.benchmark run $clips .benchmark/full/repeat --subset all --mega --clicks
-& $python -m fretline.benchmark run $clips .benchmark/full/candidate --subset all --mega --clicks --filter 0.6
-& $python -m fretline.benchmark compare .benchmark/full/base .benchmark/full/candidate .benchmark/full/results --repeat .benchmark/full/repeat
+& $python -m fretline.benchmark run $clips .benchmark/runs/passages/full/repeat --subset all --mega --clicks
+& $python -m fretline.benchmark run $clips .benchmark/runs/passages/full/candidate --subset all --mega --clicks --filter 0.6
+& $python -m fretline.benchmark compare .benchmark/runs/passages/full/base .benchmark/runs/passages/full/candidate .benchmark/runs/passages/full/results --repeat .benchmark/runs/passages/full/repeat
 ```
 
 For a code change, **omit the filter override**. Capture the baseline and
@@ -103,8 +108,8 @@ The saved WAVs are the actual inputs and outputs for replay.
    Fretline's synthesizer. Check raw confidence, filtering and final positions
    in each local `run.json`. A failure appearing only on the extracted audio
    warrants listening to the stem before blaming the detector.
-3. Read the [event, playability and coverage rules](benchmark-notes.md) and
-   [generated cases, full-mix and source metrics](benchmark-auxiliary.md).
+3. Read the [event, playability and coverage rules](notes.md) and
+   [generated cases, full-mix and source metrics](auxiliary.md).
    Tab summaries pool matched offsets and event counts. Other metrics use
    per-clip means over paired available samples. Song, split, technique,
    tone, tempo and subdivision breakdowns are available for labeled clips.
@@ -149,7 +154,7 @@ score alone would miss the lost chord tones.
 
 ## Add a problem passage
 
-Save a local file such as `.benchmark/mine/manifest.json` with the recording
+Save a local file such as `.benchmark/datasets/mine/manifest.json` with the recording
 next to it. This example describes a short excerpt on the original decoded
 clock. File names resolve relative to the manifest.
 

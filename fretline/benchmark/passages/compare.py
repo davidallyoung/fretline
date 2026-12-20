@@ -2,7 +2,7 @@
 from collections import Counter, defaultdict
 from statistics import mean
 
-from . import auxiliary, notes
+from ..scoring import auxiliary, notes
 
 
 def direction(name):

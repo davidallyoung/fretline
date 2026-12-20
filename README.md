@@ -82,7 +82,7 @@ In **Traces**, open `job.split` to compare queue time, model setup and inference
 
 ## Checks
 
-[Compare transcription quality](docs/benchmark.md) on generated passages or local recordings. Save a baseline, measure its variation and replay changed notes alongside the guitar.
+[Choose a benchmark](docs/benchmarks/README.md) to check tab accuracy on short passages, compare controlled duets or follow individual guitars through full rock songs.
 
 Install Chrome and include `--group smoke` in your sync command. Run the unit tests, stage your intended changes, then verify that snapshot in an isolated studio.
 

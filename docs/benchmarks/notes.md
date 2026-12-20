@@ -1,5 +1,7 @@
 # Reading tab errors
 
+[All benchmarks](README.md)
+
 Times are seconds on the decoded song clock. Label the **performed** attack in
 `start`. Keep any score position in a separate field such as `score_start`.
 Use sounding MIDI pitch, including the effect of the capo. For example, a
