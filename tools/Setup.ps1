@@ -2,7 +2,6 @@
 param(
     [string] $Models = $env:FRETLINE_MODELS,
     [string] $LibTorchZip,
-    [switch] $WithYouTube,
     [switch] $NoBuild,
     [switch] $Offline
 )
@@ -93,15 +92,17 @@ Install-Asset "onnxruntime.dll" "348C3D29D6995EEE37E3451825EADDB7EA7400BE3AFDA6C
 Install-Asset "mega.ckpt" "C62820893BBF86D4E734F966BD142D9157CFC8BB8E79E9D8F9EA553F3FF3519F" `
     "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v1.0.21/mvsep_mega_model_bs_roformer_53_stems_v1.ckpt"
 
-if ($WithYouTube -or (Test-Path -LiteralPath (Join-Path $Models "yt-dlp.exe"))) {
-    Install-Asset "yt-dlp.exe" "4ECF269CF8D492DF9A1E5C8B52658A2B531BB18CB7739045229707FA3D8C76B6" `
-        "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe"
-}
+Install-Asset "yt-dlp.exe" "4ECF269CF8D492DF9A1E5C8B52658A2B531BB18CB7739045229707FA3D8C76B6" `
+    "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe"
+
+Install-Asset "deno.exe" "0C4AF03C7512CD49FB3133539A75D4DF13359EA4DC60FBF0029C8303EC061B88" `
+    "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-pc-windows-msvc.zip" `
+    "deno.exe"
 
 $env:LIBTORCH = $torch
 if ($env:ORT_DYLIB_PATH) { $env:ORT_DYLIB_PATH = (Resolve-Path -LiteralPath $env:ORT_DYLIB_PATH).Path }
 . "$PSScriptRoot/Environment.ps1" -Models $Models
-Write-Host "Verified model files and native runtime in $Models and $torch"
+Write-Host "Verified models, native runtime and YouTube tools in $Models and $torch"
 if (!$NoBuild) {
     Push-Location -LiteralPath $root
     try {

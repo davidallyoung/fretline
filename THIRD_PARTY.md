@@ -24,7 +24,7 @@ For exact package versions see [Cargo.lock](Cargo.lock) and [browser checks](tes
 | Rust server | [Rust](https://www.rust-lang.org/), [Tokio](https://tokio.rs/) and [Axum](https://github.com/tokio-rs/axum) |
 | Model inference | [ort](https://github.com/pykeio/ort), [LibTorch](https://github.com/pytorch/pytorch), [CUDA](https://docs.nvidia.com/cuda/eula/) and [ONNX Runtime](https://github.com/microsoft/onnxruntime) |
 | Audio processing | [RustFFT](https://github.com/ejmahler/RustFFT), [hound](https://github.com/ruuda/hound), [FFmpeg](https://ffmpeg.org/legal.html) distributed by [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg). The Windows executable in 0.8.2 reports GPL-3.0-or-later. |
-| Video imports | [yt-dlp Windows standalone build](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) (optional, includes Python), [yt-dlp distribution notices](https://github.com/yt-dlp/yt-dlp#licensing), [youtubedr](https://github.com/kkdai/youtube) and [YouTube terms](https://www.youtube.com/static?template=terms) |
+| Video imports | [yt-dlp Windows standalone build](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) (includes Python), [yt-dlp distribution notices](https://github.com/yt-dlp/yt-dlp#licensing), [Deno 2.9.9](https://github.com/denoland/deno/releases/tag/v2.9.9) and [YouTube terms](https://www.youtube.com/static?template=terms) |
 | Diagnostics | [OpenTelemetry](https://opentelemetry.io/) and [Aspire](https://github.com/microsoft/aspire) |
 | Desktop and tests | [Edge](https://www.microsoft.com/edge), [.NET test runtime](https://github.com/dotnet/runtime), [Playwright](https://github.com/microsoft/playwright-dotnet), [Chrome](https://www.google.com/chrome/terms/) |
 

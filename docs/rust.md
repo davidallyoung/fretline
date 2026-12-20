@@ -16,7 +16,7 @@ flowchart LR
     Notes --> Frets[Fingering search]
     Jobs --> Consent[Opt-in stem job]
   end
-  Imports -->|one video| Y[Optional yt-dlp or youtubedr]
+  Imports -->|one video| Y[yt-dlp and Deno]
   Imports --> F[FFmpeg]
   F --> WAV[(Session audio)]
   Parts --> WAV

@@ -28,17 +28,9 @@ The setup script sets process environment variables for the current shell. In ne
 
 ## YouTube imports
 
-Local files and the demo work without a downloader. For permitted public videos, run the following once in the same PowerShell environment used for native setup. Restart the studio afterward.
+Standard setup downloads [yt-dlp 2026.12.12 for Windows x64](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) and [Deno 2.9.9](https://github.com/denoland/deno/releases/tag/v2.9.9) into the model directory and verifies both SHA-256 digests. Only YouTube imports run these tools. yt-dlp bundles its own Python runtime and uses the installed copy of Deno for JavaScript. Fretline does not supply browser cookies. Use a single public recording you have permission to download.
 
-```powershell
-./tools/Setup.ps1 -WithYouTube -NoBuild
-```
-
-This installs [yt-dlp 2026.12.12 for Windows x64](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) into the selected model directory and verifies its SHA-256 digest. The optional executable bundles Python internally. It runs as a separate process only for YouTube imports. A system Python installation is unnecessary. To check the pinned file offline, add `-Offline` to the command.
-
-To use an independently managed release, set `FRETLINE_YTDLP` to the absolute path of the executable before starting the studio. For a Python-free setup, omit `-WithYouTube` and use local files or install [youtubedr](https://github.com/kkdai/youtube/releases/tag/v2.10.8). Some videos return HTTP 403 with youtubedr even when metadata is available.
-
-The studio checks `FRETLINE_YTDLP`, then `FRETLINE_YOUTUBEDR`, then `yt-dlp.exe` in the model directory, then `youtubedr` on PATH. Set only one override. The selected helper handles the request once. Fretline does not supply browser cookies or retry a restricted video with another helper.
+If you installed an earlier version, run `./tools/Setup.ps1` again and restart Fretline. Reuse your existing model directory and LibTorch SDK. To use an independently managed yt-dlp release, set `FRETLINE_YTDLP` to its absolute executable path before starting the studio.
 
 ## Offline checks
 
@@ -61,7 +53,8 @@ Cargo needs its dependencies cached for the offline test. To change LibTorch ins
 | `guitar.npz` | Repository guitar refiner weights |
 | `nmp.onnx` and `onnxruntime.dll` | Basic Pitch with ONNX Runtime 1.32.0 |
 | `ffmpeg.exe` | Audio conversion |
+| `yt-dlp.exe` and `deno.exe` | YouTube audio imports |
 
-Setup extracts individual model files and FFmpeg from upstream distribution archives and the ONNX Runtime DLL from Microsoft's NuGet package. It installs no package interpreters. Rust verifies the Mega and CREPE checkpoints before reading their contiguous weights. The studio runs inference in process. CUDA is selected when available.
+Setup extracts individual model files and FFmpeg from upstream distribution archives and the ONNX Runtime DLL from Microsoft's NuGet package. Rust verifies the Mega and CREPE checkpoints before reading their contiguous weights. The studio runs inference in process. CUDA is selected when available.
 
 Separation writes temporary stereo floats for 53 estimates, then emits active stems as PCM24. Its disk check reserves 432 bytes per input frame plus 512 MiB. A 16-second demo requires about 803 MiB free. To keep Mega weights resident for repeat splits, set `$env:FRETLINE_KEEP_MEGA = '1'` before launching. The worker still verifies the checkpoint on each split and clears song tensors before caching the model.

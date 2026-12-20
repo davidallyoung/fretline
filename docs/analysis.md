@@ -4,7 +4,7 @@
 
 ## Import and decode
 
-- YouTube import uses an [optional local helper](native.md#youtube-imports). Fretline accepts regular, shortened, YouTube Music and Shorts links. Playlist and timestamp parameters are ignored. Live streams and sign-in requests are unsupported. If a video is unavailable, use a local file. The import contacts YouTube, downloads audio into temporary storage, then uses the same local pipeline as uploads.
+- YouTube import uses [yt-dlp and Deno](native.md#youtube-imports). Setup installs both alongside FFmpeg. Fretline accepts regular, shortened, YouTube Music and Shorts links. Playlist and timestamp parameters are ignored. Live streams and sign-in requests are unsupported. If a video is unavailable, use a local file. The import contacts YouTube, downloads audio into temporary storage, then uses the same local pipeline as uploads.
 
 - FFmpeg via imageio-ffmpeg decodes to 44.1 kHz stereo WAV.
 

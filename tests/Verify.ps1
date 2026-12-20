@@ -25,7 +25,7 @@ function Get-FretlineIndex {
 Push-Location -LiteralPath $root
 try {
     if ($WorkingTree) {
-        . ./tools/Environment.ps1 -Models $modelsPath
+        ./tools/Setup.ps1 -NoBuild -Offline -Models $modelsPath
         cargo build --release --locked
         if ($LASTEXITCODE) { throw "Rust build failed." }
         cargo test --release --locked -- --include-ignored

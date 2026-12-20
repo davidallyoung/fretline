@@ -20,7 +20,7 @@ At 1.24 seconds, try the open high E string. Then play the same E4 at fret 5 on 
 
 ## Fresh installation
 
-Fretline runs a Rust backend on Windows x64. Follow the [native setup guide](docs/native.md) for PowerShell 7, Rust, the MSVC C++ tools and LibTorch 2.8.0. Choose the CPU or CUDA 12.8 Release SDK. Review the [model terms](THIRD_PARTY.md#models) before downloading weights. Allow several GB for native libraries and around 3.4 GB of temporary space per three minutes of music.
+Fretline runs a Rust backend on Windows x64. Follow the [native setup guide](docs/native.md) for PowerShell 7, Rust, the MSVC C++ tools and LibTorch 2.8.0. Choose the CPU or CUDA 12.8 Release SDK. Setup includes [yt-dlp and Deno for YouTube imports](docs/native.md#youtube-imports). yt-dlp bundles its own Python runtime, so you don't need to install Python. Review the [model terms](THIRD_PARTY.md#models) before downloading weights. Allow several GB for native libraries and around 3.4 GB of temporary space per three minutes of music.
 
 ```powershell
 ./tools/Setup.ps1 -LibTorchZip 'D:\Downloads\libtorch.zip'
@@ -31,7 +31,7 @@ Double-click **Fretline.cmd** to reopen the local studio in your browser. For a 
 
 ## Bring a song
 
-1. **Load song** or drop in a WAV, MP3, FLAC or M4A. Use a recording from one second to ten minutes long, up to 300 MB. For an authorized public video, set up the [optional YouTube helper](docs/native.md#youtube-imports) and paste the link into **YouTube**. The default installation uses no Python. The optional yt-dlp executable contains its own Python runtime.
+1. **Load song** or drop in a WAV, MP3, FLAC or M4A. Use a recording from one second to ten minutes long, up to 300 MB. For a public video you have permission to download, click **YouTube**, paste the link and choose **Import audio**.
 2. Choose **Separate tracks**, then solo a stem. If two electric guitars overlap, try **Left**, **Center** and **Right** when available. Use the WAV link to save the selected stereo stem.
 3. Set the tuning and capo. Choose **Single line** for a solo or **Chords** for simultaneous notes, then **Generate tab**. If you hear extra notes, try **Balanced** and listen again. It can also remove quiet notes you want to keep.
 4. **Export TXT** before switching songs or closing Fretline. Turn on **Show notes** first to include pitches and times, even for notes that did not fit on the guitar.

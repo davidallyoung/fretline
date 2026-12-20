@@ -1,5 +1,4 @@
 use anyhow::{Context, Result, bail, ensure};
-use serde::Deserialize;
 use std::{path::Path, time::Duration};
 use tokio::process::Command;
 use url::Url;
@@ -58,59 +57,6 @@ fn video_id(link: &str) -> Result<String> {
     Ok(id)
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "PascalCase")]
-struct Video {
-    title: String,
-    duration: String,
-    formats: Option<Vec<Stream>>,
-}
-#[derive(Deserialize)]
-#[serde(rename_all = "PascalCase")]
-struct Stream {
-    itag: u32,
-    size: u64,
-    bitrate: u64,
-    mime_type: String,
-}
-
-impl Video {
-    fn stream(&self) -> Result<u32> {
-        let duration = self.duration.strip_suffix('s').context(LIMITS)?;
-        let (min, sec) = duration.split_once('m').unwrap_or(("0", duration));
-        let seconds = min.parse::<u32>().context(LIMITS)? as f64 * 60.0
-            + sec.parse::<f64>().context(LIMITS)?;
-        ensure!((1.0..=600.0).contains(&seconds), LIMITS);
-        self.formats
-            .iter()
-            .flatten()
-            .filter(|s| s.itag != 0 && s.mime_type.starts_with("audio/") && s.size <= MAX)
-            .max_by_key(|s| (s.mime_type.starts_with("audio/webm"), s.bitrate))
-            .map(|s| s.itag)
-            .context(LIMITS)
-    }
-}
-
-fn command(executable: &Path) -> Command {
-    let mut process = Command::new(executable);
-    #[cfg(windows)]
-    process.creation_flags(0x08000000);
-    process
-        .stdin(std::process::Stdio::null())
-        .kill_on_drop(true);
-    process
-}
-
-async fn run(cmd: &mut Command) -> Result<Vec<u8>> {
-    let result = cmd.output().await.context(
-        "Check the YouTube helper path or run tools/Setup.ps1 -WithYouTube. You can also load a local file.",
-    )?;
-    if result.status.success() {
-        return Ok(result.stdout);
-    }
-    bail!(failure(&result.stderr))
-}
-
 fn failure(stderr: &[u8]) -> &'static str {
     let error = String::from_utf8_lossy(stderr).to_ascii_lowercase();
     if ["sign in", "private video", "members-only"]
@@ -131,24 +77,23 @@ fn failure(stderr: &[u8]) -> &'static str {
     FAILED
 }
 
-async fn youtubedr(executable: &Path, url: &str, source: &Path) -> Result<String> {
-    let info = run(command(executable).args(["info", "--format", "json", url])).await?;
-    let video: Video = serde_json::from_slice(&info).context(FAILED)?;
-    let tag = video.stream()?.to_string();
-    run(command(executable)
-        .args(["download", "--quality", &tag, "--directory"])
-        .arg(source.parent().context(FAILED)?)
-        .arg("--filename")
-        .arg(source.file_name().context(FAILED)?)
-        .arg(url))
-    .await?;
-    Ok(video.title)
-}
-
-async fn yt_dlp(executable: &Path, url: &str, source: &Path) -> Result<String> {
+async fn download(executable: &Path, deno: &Path, url: &str, source: &Path) -> Result<String> {
+    ensure!(
+        deno.is_file(),
+        "Missing Deno. Run tools/Setup.ps1 to restore YouTube imports."
+    );
+    let mut runtime = std::ffi::OsString::from("deno:");
+    runtime.push(deno);
     // Keep the user's directory out of the output template, which interprets percent signs.
-    let output = run(command(executable)
+    let mut command = Command::new(executable);
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
+    let output = command
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true)
         .current_dir(source.parent().context(FAILED)?)
+        .arg("--js-runtimes")
+        .arg(runtime)
         .args([
             "--ignore-config",
             "--no-plugin-dirs",
@@ -179,9 +124,12 @@ async fn yt_dlp(executable: &Path, url: &str, source: &Path) -> Result<String> {
             "--output",
         ])
         .arg(source.file_name().context(FAILED)?)
-        .args(["--", url]))
-    .await?;
-    downloaded_title(&output)
+        .args(["--", url])
+        .output()
+        .await
+        .context("Could not start yt-dlp. Run tools/Setup.ps1 to restore YouTube imports.")?;
+    ensure!(output.status.success(), "{}", failure(&output.stderr));
+    downloaded_title(&output.stdout)
 }
 
 fn downloaded_title(output: &[u8]) -> Result<String> {
@@ -194,21 +142,18 @@ pub async fn fetch(link: &str, source: &Path, models: &Path) -> Result<String> {
     let id = video_id(link)?;
     let url = format!("https://www.youtube.com/watch?v={id}");
     tokio::time::timeout(Duration::from_secs(180), async {
-        let installed = models.join("yt-dlp.exe");
-        let title = if let Some(path) = std::env::var_os("FRETLINE_YTDLP") {
-            let path = Path::new(&path);
-            ensure!(
-                path.is_absolute(),
-                "Use an absolute path for FRETLINE_YTDLP."
-            );
-            yt_dlp(path, &url, source).await?
-        } else if let Some(path) = std::env::var_os("FRETLINE_YOUTUBEDR") {
-            youtubedr(Path::new(&path), &url, source).await?
-        } else if installed.is_file() {
-            yt_dlp(&std::path::absolute(installed)?, &url, source).await?
-        } else {
-            youtubedr(Path::new("youtubedr"), &url, source).await?
+        let executable = match std::env::var_os("FRETLINE_YTDLP") {
+            Some(path) => {
+                ensure!(
+                    Path::new(&path).is_absolute(),
+                    "Use an absolute path for FRETLINE_YTDLP."
+                );
+                path.into()
+            }
+            None => std::path::absolute(models.join("yt-dlp.exe"))?,
         };
+        let deno = std::path::absolute(models.join("deno.exe"))?;
+        let title = download(&executable, &deno, &url, source).await?;
         let bytes = tokio::fs::metadata(source).await.context(FAILED)?.len();
         ensure!((1..=MAX).contains(&bytes), LIMITS);
         Ok(if title.trim().is_empty() {
@@ -266,22 +211,21 @@ mod tests {
             assert!(video_id(link).is_err());
         }
     }
-    #[test]
-    fn selects_audio_and_checks_duration_and_size() {
-        let mut video: Video = serde_json::from_str(
-            r#"{"Title":"Test","Duration":"10m0s","Formats":[
-            {"Itag":1,"Size":200,"Bitrate":999,"MimeType":"video/webm"},
-            {"Itag":2,"Size":300,"Bitrate":400,"MimeType":"audio/mp4"},
-            {"Itag":3,"Size":400,"Bitrate":300,"MimeType":"audio/webm; codecs=opus"}]}"#,
-        )
-        .unwrap();
-        assert_eq!(video.stream().unwrap(), 3);
-        video.duration = "10m1s".into();
-        assert!(video.stream().is_err());
-        video.duration = "1s".into();
-        for stream in video.formats.as_mut().unwrap() {
-            stream.size = MAX + 1;
-        }
-        assert!(video.stream().is_err());
+
+    #[tokio::test]
+    async fn missing_downloader_reports_the_setup_command() {
+        let temp = tempfile::tempdir().unwrap();
+        let source = temp.path().join("source");
+        let deno = temp.path().join("deno.exe");
+        let executable = temp.path().join("yt-dlp.exe");
+        let url = "https://youtu.be/abc_123-XYZ";
+        let missing = download(&executable, &deno, url, &source)
+            .await
+            .unwrap_err();
+        assert!(missing.to_string().contains("Missing Deno"));
+        std::fs::File::create(&deno).unwrap();
+        let result = download(&executable, &deno, url, &source).await;
+        assert!(result.unwrap_err().to_string().contains("tools/Setup.ps1"));
+        assert!(!source.exists());
     }
 }
