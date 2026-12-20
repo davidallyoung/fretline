@@ -10,11 +10,11 @@ The decoder can keep a quiet pitch during a strong strum. For a quickly repeated
 
 For confidence, the decoder averages the lower of the first two attack scores with the strongest third-model score within two frames. This allows the models to disagree slightly about timing without shifting the displayed note. Recovered re-picks retain low confidence. The same fingering search assigns the notes to strings for every filter.
 
-The model runs on the CPU and uses the bundled [guitar.npz](../fretline/transcription/guitar.npz) arrays. It applies to guitar, acoustic guitar, electric guitar and the left, center and right electric guitar stems. Other stems keep the original Basic Pitch decoder. Single line uses its own detector.
+The model runs on the CPU and uses the bundled [guitar.npz](../assets/guitar.npz) arrays. It applies to guitar, acoustic guitar, electric guitar and the left, center and right electric guitar stems. Other stems keep the original Basic Pitch decoder. Single line uses its own detector.
 
 ## Training data and evaluation
 
-The [training script](../tools/train_guitar.py) uses two collections with [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) recordings and annotations.
+The [original training script](https://github.com/davidallyoung/fretline/blob/cd73a93/tools/train_guitar.py) uses two collections with [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) recordings and annotations.
 
 - [GuitarSet 1.1.0](https://zenodo.org/records/3371780) by Q. Xi, R. Bittner, J. Pauwels, X. Ye and J. P. Bello, ISMIR 2018. Training uses 140 microphone recordings from players 00–03 and charts 1 and 2, excluding every performance in the extended benchmark.
 - [EGSet12](https://zenodo.org/records/11406378) by H. E. Pedroza, W. Abreu, R. Corey and I. R. Roman, DAFx 2024. Training uses the portions after 10 seconds of takes 01–09. These share songs and a player with the development excerpts. Those excerpts end by 8 seconds. Training samples the electric portions twice because the acoustic collection is much larger.
@@ -59,6 +59,7 @@ Five alternating passes per detector reproduced the All detections counts exactl
 Prepare the [extended dataset](benchmarks/real.md) locally and run the following from the repository root with the CUDA environment active.
 
 ```powershell
+git checkout cd73a93 # in a separate training checkout only
 python -m fretline.benchmark prepare real --extended
 python -m tools.train_guitar --dataset .benchmark/datasets/real
 ```

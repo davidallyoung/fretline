@@ -1,4 +1,6 @@
 @echo off
-rem Keep the CUDA or CPU build selected by uv sync.
-uv run --directory "%~dp0." --no-sync python -m fretline
+setlocal
+pushd "%~dp0" || exit /b 1
+pwsh -NoProfile -File tools\Start.ps1 %*
 if errorlevel 1 pause
+popd

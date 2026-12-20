@@ -12,7 +12,7 @@ description: Prepare, open or update a Fretline pull request from a linked workt
 
 ## Verify the proposed revision
 
-1. Use the [checks environment](../../../README.md#checks) with Chrome and the smoke group. Run `uv run --no-sync python -m unittest discover -v` and relevant focused tests. For stem or tab changes apply [fretline-stem-review](../fretline-stem-review/SKILL.md) or [fretline-tab-qa](../fretline-tab-qa/SKILL.md) as appropriate.
+1. Use the [checks environment](../../../README.md#checks) with Chrome and the .NET 11 SDK. Run `.\tests\Verify.ps1 -WorkingTree` and relevant focused tests. For stem or tab changes apply [fretline-stem-review](../fretline-stem-review/SKILL.md) or [fretline-tab-qa](../fretline-tab-qa/SKILL.md) as appropriate.
 2. Stage only the intended changes. Follow [fretline-verify](../fretline-verify/SKILL.md) before every commit or amendment, including its real-app check for the specific change. Record the successful staged run's printed evidence directory and `git write-tree` ID. If the snapshot changes, rerun the checks. Resolve failures before committing or publishing.
 3. Confirm the committed tree with `git rev-parse 'HEAD^{tree}'`. For an existing PR, reuse verified results only when they match the PR revision. Otherwise rerun in a clean linked worktree at that head. Never select screenshots by recency alone.
 
@@ -22,12 +22,12 @@ Set `$out` to that run's ignored `.session/verify-*` directory. Keep the images 
 
 - Always include `studio.png` and `mobile.png`, even for tooling or backend changes. Include each screenshot that demonstrates the change or a relevant recovery state. Capture missing states on the isolated verified app. Use the demo or synthetic inputs. Inspect every image for readability and private content. Recapture unsafe images with clean inputs. Keep recordings, personal tracks, exports and logs local.
 - Always generate `changes.png` explaining what the PR changes. For architecture changes also generate a **separate** `architecture.png` with aligned Before and After views of the affected components and connections. Use the same inputs and endpoints where possible.
-- The [renderer](scripts/diagram.py) uses the verifier's Playwright and Chrome. Adapt these examples to the diff. Supply two to four `Title|Detail` cards per row. For branching flows that need a different layout, render a custom PNG. Inspect the final diagrams alongside the screenshots.
+- The [renderer](../../../tools/Diagram/Program.cs) uses the verifier's Playwright and Chrome. Adapt these examples to the diff. Supply two to four `Title|Detail` cards per row. For branching flows that need a different layout, render a custom PNG. Inspect the final diagrams alongside the screenshots.
 
 ```powershell
-$diagram = '.agents/skills/fretline-pr/scripts/diagram.py'
-uv run --no-sync python $diagram --output $out --title 'Practice at a slower tempo' --step 'Set speed|Choose half speed.' --step 'Listen|The click follows the playhead.'
-uv run --no-sync python $diagram --output $out --title 'Where clicks are scheduled' --before 'Timer' --before 'Click' --after 'Audio clock' --after 'Click'
+$diagram = 'tools/Diagram'
+dotnet run --project $diagram -c Release -- --output $out --title 'Practice at a slower tempo' --step 'Set speed|Choose half speed.' --step 'Listen|The click follows the playhead.'
+dotnet run --project $diagram -c Release -- --output $out --title 'Where clicks are scheduled' --before 'Timer' --before 'Click' --after 'Audio clock' --after 'Click'
 ```
 
 ## Attach and verify on GitHub

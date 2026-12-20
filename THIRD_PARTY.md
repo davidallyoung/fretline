@@ -1,10 +1,10 @@
 # Third-party software and model notices
 
-[Fretline’s MIT license](LICENSE) applies to its original code and documentation. The repository includes Fretline's guitar note model. The training recordings stay outside the repository. Installation fetches Python packages, some of which include models or native binaries. The studio downloads MVSep Mega at startup if needed. Each component retains its own terms.
+[Fretline’s MIT license](LICENSE) applies to its original code and documentation. The repository includes Fretline's guitar note model. The training recordings stay outside the repository. Setup downloads MVSep Mega and extracts model data, ONNX Runtime and FFmpeg from upstream archives. Each component retains its own terms.
 
 ## Models
 
-Fretline downloads MVSep Mega into `.models/`. Basic Pitch and torchcrepe include their weights in their Python packages. A package license alone may not establish permission to redistribute a particular checkpoint.
+Fretline downloads MVSep Mega into `.models/`. Basic Pitch and torchcrepe supply their weights in release archives. A package license alone may not establish permission to redistribute a particular checkpoint.
 
 | Model and source | When it runs | Upstream license information |
 | --- | --- | --- |
@@ -13,33 +13,27 @@ Fretline downloads MVSep Mega into `.models/`. Basic Pitch and torchcrepe includ
 | [Fretline guitar refiner](docs/guitar-model.md), `guitar.npz` | Chords on guitar stems | Trained locally using Basic Pitch outputs, generated exercises and [GuitarSet and EGSet12](docs/benchmarks/real.md) recordings and annotations under CC BY 4.0. |
 | [torchcrepe](https://github.com/maxrmorrison/torchcrepe) by Max Morrison, full model | Single line detection | The package is MIT licensed. See also the [original CREPE project](https://github.com/marl/crepe). |
 
-The Mega download URL and SHA-256 checksum are in [mega.py](fretline/separation/mega.py). A checksum verifies file identity only.
+The asset URLs and SHA-256 checksums are in [Setup.ps1](tools/Setup.ps1). A checksum verifies file identity only.
 
 ## Software
 
-These are the direct dependencies in [pyproject.toml](pyproject.toml), plus selected runtime components. See [uv.lock](uv.lock) for the resolved versions and transitive dependencies. The installed packages include license files and notices for their respective builds.
+For exact package versions see [Cargo.lock](Cargo.lock) and [browser checks](tests/Studio/Studio.csproj). Review the notices included with the builds you use.
 
-| Component | License or terms |
+| Component | Source and notices |
 | --- | --- |
-| [bs-roformer](https://github.com/lucidrains/BS-RoFormer), used to run MVSep Mega | MIT |
-| [PyTorch](https://github.com/pytorch/pytorch) and [TorchAudio](https://github.com/pytorch/audio) | BSD-3-Clause and BSD-2-Clause respectively. GPU builds also include components with [NVIDIA terms](https://docs.nvidia.com/cuda/eula/). |
-| [ONNX Runtime](https://github.com/microsoft/onnxruntime) | MIT, with separate third-party notices |
-| [NumPy](https://github.com/numpy/numpy) and [SciPy](https://github.com/scipy/scipy) | BSD-3-Clause for the main projects, with additional licenses for bundled components |
-| [librosa](https://github.com/librosa/librosa) | ISC |
-| [SoundFile](https://github.com/bastibe/python-soundfile) and [libsndfile](https://github.com/libsndfile/libsndfile) | BSD-3-Clause for SoundFile. The Windows package includes libsndfile and its LGPL notices. |
-| [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) and [FFmpeg](https://ffmpeg.org/legal.html) | BSD-2-Clause for the wrapper. The Windows FFmpeg executable installed with imageio-ffmpeg 0.8.2 reports GPL-3.0-or-later. The exact terms depend on the build. |
-| [Flask](https://github.com/pallets/flask) and [Werkzeug](https://github.com/pallets/werkzeug) | BSD-3-Clause |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [yt-dlp-ejs](https://github.com/yt-dlp/ejs) | Unlicense for the core projects. Components and packaged distributions may carry other terms. [YouTube’s terms](https://www.youtube.com/static?template=terms) separately govern access to the service. |
-| [Node.js](https://github.com/nodejs/node/blob/main/LICENSE) | MIT and included third-party notices. Installed separately for YouTube imports. |
-| [Python](https://docs.python.org/3.12/license.html) and [uv](https://github.com/astral-sh/uv) | Python Software Foundation license and included notices for Python. MIT or Apache-2.0 for uv. |
-| [Playwright](https://github.com/microsoft/playwright-python) and [Chrome](https://www.google.com/chrome/terms/) | Apache-2.0 for Playwright. Verification uses a separately installed copy of Chrome under its own terms. |
+| Rust server | [Rust](https://www.rust-lang.org/), [Tokio](https://tokio.rs/) and [Axum](https://github.com/tokio-rs/axum) |
+| Model inference | [ort](https://github.com/pykeio/ort), [LibTorch](https://github.com/pytorch/pytorch), [CUDA](https://docs.nvidia.com/cuda/eula/) and [ONNX Runtime](https://github.com/microsoft/onnxruntime) |
+| Audio processing | [RustFFT](https://github.com/ejmahler/RustFFT), [hound](https://github.com/ruuda/hound), [FFmpeg](https://ffmpeg.org/legal.html) distributed by [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg). The Windows executable in 0.8.2 reports GPL-3.0-or-later. |
+| Video imports | [yt-dlp Windows standalone build](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) (includes Python), [yt-dlp distribution notices](https://github.com/yt-dlp/yt-dlp#licensing), [Deno 2.9.9](https://github.com/denoland/deno/releases/tag/v2.9.9) and [YouTube terms](https://www.youtube.com/static?template=terms) |
+| Diagnostics | [OpenTelemetry](https://opentelemetry.io/) and [Aspire](https://github.com/microsoft/aspire) |
+| Desktop and tests | [Edge](https://www.microsoft.com/edge), [.NET test runtime](https://github.com/dotnet/runtime), [Playwright](https://github.com/microsoft/playwright-dotnet), [Chrome](https://www.google.com/chrome/terms/) |
 
 ## Before distributing a build
 
-If you package a virtual environment, executable or model cache, review the actual files you ship. Preserve required copyright, license and attribution notices. Check for source distribution obligations, particularly for FFmpeg and other native libraries. This inventory covers the source checkout. A binary distribution needs its own review.
+If you package an executable or model cache, review the actual files you ship. Preserve required copyright, license and attribution notices. Check for source distribution obligations, particularly for FFmpeg and other native libraries. This inventory covers the source checkout. A binary distribution needs its own review.
 
 To check the installed FFmpeg executable in PowerShell after setup, run
 
 ```powershell
-uv run --no-sync python -c "import imageio_ffmpeg, subprocess; subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), '-L'], check=True)"
+& .\.models\ffmpeg.exe -L
 ```

@@ -4,7 +4,7 @@
 
 ## Import and decode
 
-- YouTube import uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) with [Node.js](https://github.com/yt-dlp/yt-dlp/wiki/EJS) on PATH. Regular, shortened, YouTube Music and Shorts links work. Playlist and timestamp parameters are ignored. Live streams and sign-in requests are unsupported. If a video is unavailable, use a local file. The import contacts YouTube, downloads audio into temporary storage, then uses the same local pipeline as uploads.
+- YouTube import uses [yt-dlp and Deno](native.md#youtube-imports). Setup installs both alongside FFmpeg. Fretline accepts regular, shortened, YouTube Music and Shorts links. Playlist and timestamp parameters are ignored. Live streams and sign-in requests are unsupported. If a video is unavailable, use a local file. The import contacts YouTube, downloads audio into temporary storage, then uses the same local pipeline as uploads.
 
 - FFmpeg via imageio-ffmpeg decodes to 44.1 kHz stereo WAV.
 
@@ -17,7 +17,7 @@
 ## Detect pitches and estimate the key
 
 - Chords uses [Spotify Basic Pitch](https://github.com/spotify/basic-pitch) on CPU with overlapping ONNX windows. On guitar stems, a [small guitar model](guitar-model.md) also checks how each pitch and its harmonics change during a strum. Choose **All detections** to include quiet chord tones and possible re-picks. **Balanced** is the default on imports and helps remove extra notes.
-- Single line combines the bundled torchcrepe full model with harmonic evidence every 10 ms. A sequence search balances changes of pitch against sustained notes and silence. The detector can jump between guitarists when both are loud. Events are cached separately for each detector, stem and channel.
+- Single line combines the CREPE full model through LibTorch with harmonic evidence every 10 ms. A sequence search balances changes of pitch against sustained notes and silence. The detector can jump between guitarists when both are loud. Events are cached separately for each detector, stem and channel.
 - The key estimator aggregates spectral peaks into twelve pitch classes, normalizes each time slice and compares the full recording with major and minor profiles in each key. A close second is displayed for tentative estimates. Weak or ambiguous evidence may produce no estimate.
 
 ## Choose strings and frets
@@ -33,6 +33,4 @@
 
 ## Implementation notes
 
-The Basic Pitch wheel supplies the ONNX model. The uv metadata override in `pyproject.toml` skips the wheel's Python dependencies, including TensorFlow. Fretline runs the model with ONNX Runtime.
-
-To update the YouTube downloader, run `uv lock --upgrade-package yt-dlp`, then repeat your sync command. See the [initial research](research.md) for experiments and alternative model choices.
+[Setup.ps1](../tools/Setup.ps1) extracts the Basic Pitch ONNX model and verifies its checksum. Fretline uses ONNX Runtime for this model. See [the architecture](rust.md) for the remaining models and [initial research](research.md) for historical experiments.

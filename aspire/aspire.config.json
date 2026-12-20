@@ -12,6 +12,7 @@
       "environmentVariables": {
         "ASPIRE_ALLOW_UNSECURED_TRANSPORT": "true",
         "ASPIRE_DASHBOARD_OTLP_ENDPOINT_URL": "http://localhost:21222",
+        "ASPIRE_DASHBOARD_OTLP_HTTP_ENDPOINT_URL": "http://localhost:21223",
         "ASPIRE_RESOURCE_SERVICE_ENDPOINT_URL": "http://localhost:22171"
       }
     }

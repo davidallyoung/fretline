@@ -24,7 +24,7 @@ python -m fretline.benchmark multiguitar .benchmark/datasets/albumdb/multiguitar
 
 Two further [AlbumDB](https://zenodo.org/records/19683001) songs by Thomas
 McKenzie, Eloi Moliner and Alec Wright (CC BY 4.0) use a separate manifest.
-The [index](../../fretline/benchmark/datasets/albumdb_holdout.json) covers
+The [index](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/datasets/albumdb_holdout.json) covers
 52 WAVs, about 835 MB compressed. Preparation sums all mixed stems and
 keeps the 18 electric takes separate for scoring. Omit `--download` if the
 files are already extracted. These songs have no hand-labeled notes.
@@ -55,7 +55,7 @@ Keep the run and the source WAVs on the same machine.
 ## What the experiment measures
 
 - **Rock** starts with the existing continuity estimates. The
-  [selector](../../fretline/separation/parts/templates.py) ranks
+  [selector](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/separation/parts/templates.py) ranks
   1.5-second excerpts by relative energy, similarity to the part's usual
   frequency balance and sustained activity. It uses a matching spectrum
   to restore weak notes in loud sections or suppress bleed in quieter
@@ -75,7 +75,7 @@ Keep the run and the source WAVs on the same machine.
   timestamp. On a song without additional sustained changes these two
   methods reuse the original WAVs.
 - **Mono** starts with the harmonic foreground and background estimates.
-  The [selector](../../fretline/benchmark/multiguitar/examples.py) looks
+  The [selector](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/multiguitar/examples.py) looks
   for up to six stable notes per role, about 140 ms each. It compares pitch
   and eight partials and blocks each note from voting within 300 ms of its
   own center. If either bank is empty the harmonic estimate stands.
@@ -86,7 +86,7 @@ Keep the run and the source WAVs on the same machine.
   retaining the activity filter. It measures how much the example adds
   beyond generic filtering.
 - **Outside the examples** keeps the original output-to-take assignment.
-  The [audit](../../fretline/benchmark/multiguitar/guidance.py) excludes
+  The [audit](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/multiguitar/guidance.py) excludes
   the union of all selected clips plus 250 ms on either side and scores
   the remaining samples together. Higher SI-SDR means closer audio.
   The mean includes only takes with an assignment and non-silent audio
@@ -119,7 +119,7 @@ lost a reviewed note and left the number of attacks during rests unchanged.
 The example selector and activity filter were frozen before running
 *An Evening To Myself*. The first result missed three takes and produced
 more false attacks. We used this finding to develop the additional
-[partition](../../fretline/separation/parts/phrases.py), then froze
+[partition](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/separation/parts/phrases.py), then froze
 that rule before scoring *Let The Light In*. Only the latter was unseen
 for this step. All four songs come from the same album.
 

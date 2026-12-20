@@ -10,16 +10,16 @@ model downloads and saved sessions unchanged.
 
 ## Why the parts get mixed
 
-[Mega](../../fretline/separation/mega.py) has one output for electric guitar.
+[Mega](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/separation/mega.py) has one output for electric guitar.
 Returning two performances there is consistent with its training target.
-[Left, Center and Right](../../fretline/separation/spatial.py) are estimates from
+[Left, Center and Right](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/separation/spatial.py) are estimates from
 that output using relative levels and phase. One phrase can span two estimates,
 or two performers can occupy one. Each estimate is already duplicated across
 both channels. Start from the original stereo electric stem.
 
-[Detection](../../fretline/transcription/detection.py) converts the selected
+[Detection](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/transcription/detection.py) converts the selected
 sound to mono, normalizes it and finds notes. A filter can discard a weak note
-from either player. By the time [fingering](../../fretline/tablature/fingering.py)
+from either player. By the time [fingering](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/tablature/fingering.py)
 sees two simultaneous notes, both could legitimately belong to one chord.
 
 ## Listening test
@@ -80,7 +80,7 @@ stem available. Never count abstentions as clean separations.
 | Both left | 45 | 31 | 211 | 23 |
 | Left and slightly right | 35 | 31 | 61 | 30 |
 
-The [note scorer](../../fretline/benchmark/scoring/notes.py) matches placed notes one to
+The [note scorer](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/scoring/notes.py) matches placed notes one to
 one by exact sounding MIDI pitch and onset within 50 ms. F1 pools matches,
 misses and extras within each row. The benchmark uses Chords, Both, **All
 detections**, standard tuning, no capo and electric-guitar fingering throughout.
@@ -113,7 +113,7 @@ python -m fretline.benchmark duet benchmark .benchmark/datasets/real .benchmark/
 python -m unittest tests.benchmark.test_duet
 ```
 
-[The probe](../../fretline/benchmark/multiguitar/duet.py) uses the studio's 4,096-sample window
+[The probe](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/multiguitar/duet.py) uses the studio's 4,096-sample window
 and 1,024-sample hop. Smooth each channel's power over three frames. Fit two
 amplitude-weighted median angles to the ratio of channel magnitudes in
 half-degree bins. Interpolate between them with complementary squared weights.
@@ -148,7 +148,7 @@ parts and three or more guitars remain open problems.
 3. **Test real multitracks before enabling automatic splitting.** Preserve
    individual track IDs from [MoisesDB](https://archives.ismir.net/ismir2023/paper/000073.pdf)
    under its [dataset terms](https://github.com/moises-ai/moises-db). The
-   [current importer](../../fretline/benchmark/datasets/moises.py) sums guitar tracks.
+   [current importer](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/datasets/moises.py) sums guitar tracks.
    Review mic pairs, effects returns and doubles by ear. Hold out complete
    songs and players. Include one guitar with stereo effects, two rhythm
    parts, unisons, bends, conflicting rhythms and three-guitar passages.

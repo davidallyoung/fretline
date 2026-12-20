@@ -14,20 +14,20 @@ Review `git status --short` and `git diff --cached` against the request. Stage o
 From the repository root run
 
 ```powershell
-uv run --no-sync python -m tests.verify
+.\tests\Verify.ps1
 ```
 
-Use the environment described in [README](../../../README.md#checks) with Playwright and Chrome. In a linked worktree you can reuse the primary checkout's Python executable and pass `--models PATH` pointing at its .models directory. Keep the working directory here. Use `--working-tree` for exploration before staging.
+Use the environment described in [README](../../../README.md#checks) with Rust, LibTorch and the .NET 11 Playwright test runner with Chrome. In a linked worktree pass `-Models PATH` to reuse the primary checkout’s .models directory. Keep the working directory here. Use `-WorkingTree` for exploration before staging.
 
-The default command runs the staged scripts and assets on a private loopback port with temporary audio. It exercises the generated demo, rejected playlist, fresh upload, separation, WAV download, retuning, channel and capo changes, export, playback, mobile layout and reset. Avoid pointing tests/smoke.py at the user's live studio. Keep recordings and raw artifacts local. For pull requests, attach reviewed screenshots and diagrams using [fretline-pr](../fretline-pr/SKILL.md).
+The default command runs the staged scripts and assets on a private loopback port with temporary audio. It exercises the generated demo, rejected playlist, fresh upload, separation, WAV download, retuning, channel and capo changes, export, playback, mobile layout and reset. Avoid pointing tests/Studio/Smoke.cs at the user's live studio. Keep recordings and raw artifacts local. For pull requests, attach reviewed screenshots and diagrams using [fretline-pr](../fretline-pr/SKILL.md).
 
 ## Verify the actual change
 
-Identify the assertion in [tests/smoke.py](../../../tests/smoke.py) that would fail if the change broke. If the scenario is missing, extend the browser journey or drive the changed path separately on an isolated instance of the staged app. Use real inputs, models and downloads. Test a relevant boundary or recovery path. Unit tests and a passing baseline alone cannot establish an uncovered result.
+Identify the assertion in [tests/Studio/Smoke.cs](../../../tests/Studio/Smoke.cs) that would fail if the change broke. If the scenario is missing, extend the browser journey or drive the changed path separately on an isolated instance of the staged app. Use real inputs, models and downloads. Test a relevant boundary or recovery path. Unit tests and a passing baseline alone cannot establish an uncovered result.
 
 - For UI changes, inspect the new desktop and mobile screenshots in the printed evidence directory. Interact with the affected control and check the resulting state.
 - For audio and tab changes, check the affected model, passage and settings. Use [stem review](../fretline-stem-review/SKILL.md) or [tab QA](../fretline-tab-qa/SKILL.md) as appropriate. The demo uses the Keys stem. Check electric guitar with a recording that contains it.
-- For YouTube imports, the default run only tests rejection. Set `FRETLINE_TEST_YOUTUBE` to a permitted single video for a real import when relevant. For launcher changes, exercise the launcher itself in an isolated copy.
+- For YouTube imports, the default run only tests rejection. Check a permitted single video for a real import when relevant. For launcher changes, exercise the launcher itself in an isolated copy.
 - For docs and tooling, run the baseline and exercise the changed instructions or command. For verification changes, demonstrate a meaningful failure as well as success.
 
 ## Commit decision
