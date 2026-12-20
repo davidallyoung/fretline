@@ -39,23 +39,53 @@ pub fn read(path: &Path) -> Result<Vec<[f32; 2]>> {
     Ok(out)
 }
 
+#[cfg(test)]
 pub fn write_float(path: &Path, samples: &[[f32; 2]]) -> Result<()> {
+    write_float_samples(path, samples.as_flattened(), 2)
+}
+
+pub fn write_part(path: &Path, samples: &[f32]) -> Result<()> {
+    write_float_samples(path, samples, 1)
+}
+
+fn write_float_samples(path: &Path, samples: &[f32], channels: u16) -> Result<()> {
     let mut writer = WavWriter::create(
         path,
         WavSpec {
-            channels: 2,
+            channels,
             sample_rate: 44100,
             bits_per_sample: 32,
             sample_format: SampleFormat::Float,
         },
     )?;
-    for &s in samples.as_flattened() {
+    for &s in samples {
         writer.write_sample(s)?;
     }
     writer.finalize()?;
     Ok(())
 }
 
+pub fn write_position(path: &Path, mono: &mut [f32]) -> Result<()> {
+    let mut writer = WavWriter::create(
+        path,
+        WavSpec {
+            channels: 2,
+            sample_rate: 44100,
+            bits_per_sample: 16,
+            sample_format: SampleFormat::Int,
+        },
+    )?;
+    for sample in mono {
+        let pcm = (*sample * 32768.).floor() as i16;
+        writer.write_sample(pcm)?;
+        writer.write_sample(pcm)?;
+        *sample = pcm as f32 / 32768.;
+    }
+    writer.finalize()?;
+    Ok(())
+}
+
+#[cfg(test)]
 pub use write24 as write;
 
 pub fn write24(path: &Path, samples: &[[f32; 2]]) -> Result<()> {

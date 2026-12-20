@@ -32,11 +32,7 @@ pub fn split(directory: &Path, progress: &dyn Fn(&str, f64)) -> Result<()> {
             mono.fill(0.);
             continue;
         }
-        for v in mono.iter_mut() {
-            *v = (*v * 32768.).floor().clamp(-32768., 32767.) / 32768.;
-        }
-        let stereo: Vec<_> = mono.iter().map(|&x| [x, x]).collect();
-        audio::write(&directory.join(format!("{name}.wav")), &stereo)?;
+        audio::write_position(&directory.join(format!("{name}.wav")), mono)?;
     }
     update(1.);
     if left.len() >= RATE * 10 {

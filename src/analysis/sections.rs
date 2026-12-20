@@ -300,21 +300,21 @@ fn balanced(samples: &[f32], mask: &[f32]) -> bool {
 }
 
 fn save(directory: &Path, name: &str, samples: &[f32], mask: Option<&[f32]>) -> Result<()> {
-    let write = |suffix: &str, frames: &[[f32; 2]]| {
-        audio::write_float(&directory.join(format!("{name}{suffix}.wav")), frames)
+    let write = |suffix: &str, frames: &[f32]| {
+        audio::write_part(&directory.join(format!("{name}{suffix}.wav")), frames)
     };
     if let Some(mask) = mask {
-        let mut stereo: Vec<_> = samples
+        let mut section: Vec<_> = samples
             .iter()
             .zip(mask)
-            .map(|(x, m)| [x * (1. - m); 2])
+            .map(|(x, m)| x * (1. - m))
             .collect();
-        write("-1", &stereo)?;
-        for ((frame, x), m) in stereo.iter_mut().zip(samples).zip(mask) {
-            *frame = [x * m; 2];
+        write("-1", &section)?;
+        for ((frame, x), m) in section.iter_mut().zip(samples).zip(mask) {
+            *frame = x * m;
         }
-        write("-2", &stereo)
+        write("-2", &section)
     } else {
-        write("", &samples.iter().map(|&x| [x; 2]).collect::<Vec<_>>())
+        write("", samples)
     }
 }

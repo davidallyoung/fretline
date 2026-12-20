@@ -118,7 +118,11 @@ fn spatial_masks_suppress_bleed() -> Result<()> {
     assert_eq!(progress.last(), Some(&1.));
     assert!(progress.is_sorted());
     for (name, hz) in [("left", 220.), ("center", 330.), ("right", 440.)] {
-        let part = audio::read(&dir.path().join(format!("{name}.wav")))?;
+        let path = dir.path().join(format!("{name}.wav"));
+        let spec = hound::WavReader::open(&path)?.spec();
+        assert_eq!((spec.channels, spec.bits_per_sample), (2, 16));
+        assert_eq!(spec.sample_format, hound::SampleFormat::Int);
+        let part = audio::read(&path)?;
         assert_eq!(part.len(), source.len());
         let mut error = 0.;
         let mut energy = 0.;
@@ -221,6 +225,13 @@ fn changing_guitar_timbres_create_sections() -> Result<()> {
         4
     );
     assert_eq!(parts["guided-left-high"]["primary"], "guitar-left-high");
+    for key in parts.keys() {
+        let wav = hound::WavReader::open(temp.path().join(format!("{key}.wav")))?;
+        let spec = wav.spec();
+        assert_eq!((spec.channels, spec.bits_per_sample), (1, 32));
+        assert_eq!(spec.sample_format, hound::SampleFormat::Float);
+        assert_eq!(wav.duration() as usize, stereo.len());
+    }
     Ok(())
 }
 

@@ -19,7 +19,11 @@ try {
         $env:FRETLINE_PORT = '0'
     } elseif ($Mode -ne "server") {
         $page = $null
-        try { $page = Invoke-WebRequest "$url/" -TimeoutSec 2 -MaximumRedirection 0 -NoProxy } catch [System.Net.Http.HttpRequestException] {}
+        try {
+            $page = Invoke-WebRequest "$url/" -TimeoutSec 2 -MaximumRedirection 0 -NoProxy
+        } catch [System.Net.Http.HttpRequestException], [System.OperationCanceledException] {
+            # Windows can time out before it reports a refused loopback connection.
+        }
         if ($page) {
             if (!$page.Content.Contains('<title>Fretline')) { throw "Another program is using $url." }
             Start-Process -FilePath $url
@@ -70,7 +74,18 @@ try {
             if (!$browser) { throw "Install Edge or Chrome for desktop mode." }
             $profile = Join-Path (Get-Location) ".session/desktop"
             $window = Start-Process -FilePath $browser -ArgumentList "--app=$url", "--user-data-dir=`"$profile`"", "--no-first-run", "--disable-background-mode" -PassThru
-            while (!$window.WaitForExit(500) -and !$process.HasExited) {}
+            while (!$process.HasExited) {
+                if (!$window.WaitForExit(500)) { continue }
+                # Edge can relaunch itself on first use of a profile.
+                $successor = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($window.Id)" |
+                    Where-Object {
+                        $_.ExecutablePath -eq $browser -and $_.CommandLine.Contains("--app=$url") -and
+                        $_.CommandLine.Contains($profile) -and $_.CommandLine -notmatch '--type='
+                    } | Select-Object -First 1
+                if (!$successor) { break }
+                $window = Get-Process -Id $successor.ProcessId -ErrorAction SilentlyContinue
+                if (!$window) { break }
+            }
         }
     } finally {
         if (!$process.HasExited) {
