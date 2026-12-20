@@ -13,7 +13,7 @@ Use Fretline's project Python from the repository root and keep runs under
 the ignored `.benchmark/` directory. The optional download retrieves about
 890 MB and expands to about 2 GB of source WAVs. Allow several more GB for
 the mixes and Mega outputs. It requests only the 55 mixed stems in the two
-songs. Preparation verifies [each WAV](../../fretline/benchmark/datasets/albumdb.json)
+songs. Preparation verifies [each WAV](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/datasets/albumdb.json)
 by SHA-256. Rerun the first command to resume or omit `--download` to
 prepare offline. If byte ranges are unavailable, extract the two directories
 from `stems_mixed.zip` to `.benchmark/datasets/albumdb/stems_mixed/`.
@@ -113,7 +113,7 @@ where the later take rests. On *Karma*, inspect the two rhythm parts around
   take. Zero switches can also mean that no guitar clearly dominated.
   These thresholds are diagnostics. Doubled parts and shared effects can
   confuse them.
-- **Reviewed hits** use the [manual spot checks](../../fretline/benchmark/datasets/albumdb_notes.json)
+- **Reviewed hits** use the [manual spot checks](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/datasets/albumdb_notes.json)
   against isolated recordings. We listened for attacks, inspected short
   energy rises and checked fundamentals and harmonics. Match placed notes
   one to one by exact sounding MIDI pitch within 50 ms, across window
@@ -144,7 +144,7 @@ python -m fretline.benchmark multiguitar .benchmark/datasets/albumdb/multiguitar
 Start-Process .benchmark/runs/multiguitar/sections/index.html
 ```
 
-The [experiment](../../fretline/separation/parts/sections.py) reads
+The [experiment](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/separation/parts/sections.py) reads
 only the electric stem and its spatial estimates. It groups 100 ms frames
 by smoothed frequency balance and level. A returning section can reuse the
 same outputs. Louder sections use the studio's spatial masks to limit bleed.
@@ -183,7 +183,7 @@ studio's original electric stem available.
 
 ### Follow a guitar into a louder section
 
-The optional [continuity experiment](../../fretline/separation/parts/continuity.py)
+The optional [continuity experiment](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/separation/parts/continuity.py)
 looks for a centered phrase before a change in tone. It finds a persistent
 fundamental and octave, separates their harmonics from changing chord tones,
 and uses the phrase's frequency balance to follow centered energy under the

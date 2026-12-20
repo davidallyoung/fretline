@@ -59,10 +59,10 @@ Python 3.12.10 used the unmodified backend at `cd73a93` and PyTorch 2.8.0. Rust 
 
 ## Repeat the comparison
 
-Complete [native setup](../native.md) and install the .NET 11 SDK and Chrome. Supply a separate checkout of the Python reference, its populated environment, and a published .NET Release host. If .NET uses external native libraries set `FRETLINE_LIBTORCH` to the directory with its matching DLLs. Rust uses `LIBTORCH` for the SDK root. The reference adapter runs only when Python is selected for comparison. It sets isolated session and model paths before importing the historical Flask app.
+Complete [native setup](../native.md) and install the .NET 11 SDK and Chrome. The Python and .NET experiments have been retired. Replaying all three requires separately supplied hosts that accept `--parent`, honor `FRETLINE_SESSION` and `FRETLINE_MODELS`, and print their loopback URL. If .NET uses external native libraries set `FRETLINE_LIBTORCH` to the directory with its matching DLLs. Rust uses `LIBTORCH` for the SDK root. The [original comparison adapter](https://github.com/davidallyoung/fretline/blob/adbfd15510323c9b644ee1391040bfe7be2c5182/tests/Studio/ReferenceHost.cs) documents the historical Python launch procedure.
 
 ```powershell
-./tests/Compare.ps1 -PythonRoot D:\reference -PythonExe D:\reference\.venv\Scripts\python.exe -DotnetHost D:\release\Fretline.exe -Models .models -Trials 5
+./tests/Compare.ps1 -PythonHost D:\reference\Fretline.exe -DotnetHost D:\release\Fretline.exe -Models .models -Trials 5
 ```
 
 The [runner](../../tests/Studio/Program.cs) rotates host order and fails on errors or changed outputs. See the [browser actions](../../tests/Studio/Workflow.cs), [audio comparison](../../tests/Studio/ReferenceHost.cs) and [playback probe](../../tests/Studio/Playback.cs).

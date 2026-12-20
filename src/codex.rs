@@ -52,6 +52,14 @@ pub struct Job {
 
 type Request<'a> = dyn Fn(&[f32], &str) -> Result<(String, String)> + Sync + 'a;
 
+fn worker_count(setting: Option<&str>) -> usize {
+    match setting {
+        None | Some("" | "3") => 3,
+        Some("2") => 2,
+        _ => 1,
+    }
+}
+
 impl Job {
     pub fn new(
         directory: &Path,
@@ -117,11 +125,7 @@ impl Job {
     }
 
     pub fn run(&self) {
-        let workers = match std::env::var("FRETLINE_CODEX_WORKERS").as_deref() {
-            Ok("2") => 2,
-            Ok("3") => 3,
-            _ => 1,
-        };
+        let workers = worker_count(std::env::var("FRETLINE_CODEX_WORKERS").ok().as_deref());
         self.execute(workers, &session::request);
     }
 

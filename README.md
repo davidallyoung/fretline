@@ -46,11 +46,11 @@ When **Separate tracks** finds distinct electric parts, each gets a waveform and
 
 ### Transcribe a full stem with Codex
 
-Select a guitar stem, set the tuning and capo, then click **Transcribe full stem** once. This starts online processing immediately, regardless of the playhead. The button shows the maximum number of Codex sessions for that stem. It requires a signed-in Codex CLI on your PATH with an audio-capable model. **Generate tab** still runs locally without Codex.
+Select a guitar stem, set the tuning and capo, then click **Transcribe full stem** once. This starts online processing immediately, regardless of the playhead. The button shows the maximum number of Codex sessions for that stem. It requires a signed-in Codex CLI on your PATH with access to `gpt-6.3-astra`. **Generate tab** still runs locally without Codex.
 
-Fretline skips silence and by default processes one section at a time. **Stop after section** prevents further requests. Resume the same stem with the same channel, tuning and capo before starting another Codex job. Completed sections from an interrupted run can be reused while the track remains loaded.
+Fretline uses **Astra with low reasoning effort** and runs **up to three Codex sessions in parallel**. Each audible section uses one session and counts toward usage limits. Fretline skips silence and assembles replies in song order. **Stop after active sections** lets requests in progress finish and prevents new ones. Resume the same stem with the same channel, tuning and capo before starting another Codex job. Completed sections from an interrupted run can be reused while the track remains loaded.
 
-For [experimental speed settings](docs/benchmarks/effort.md), set `FRETLINE_CODEX_WORKERS` to `2` or `3` before launching the studio. **Stop after active sections** lets those requests finish. Each active section uses its own Codex session and counts toward usage limits. The studio assembles replies in song order. Set `FRETLINE_CODEX_EFFORT` to `low`, `medium`, `high`, `xhigh` or `max` to request a supported reasoning level. Leave it unset to use the CLI default. These settings do not edit the CLI configuration.
+To [adjust speed and reasoning](docs/benchmarks/effort.md), set `FRETLINE_CODEX_WORKERS` to `1`, `2` or `3` and `FRETLINE_CODEX_EFFORT` to `low`, `medium`, `high`, `xhigh` or `max` before launching. Fretline checks the model and effort before sending audio. These settings apply only to Fretline.
 
 The new tab appears when the entire stem is ready. **Show local tab** compares versions. **Undo** discards the Codex result. Filters and neck guidance apply to the local version. Export TXT before reloading or switching songs. The [blind transcription results](docs/benchmarks/codex.md) cover short clips. Accuracy across whole stems still needs evaluation.
 

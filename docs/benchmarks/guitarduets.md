@@ -12,7 +12,7 @@ guitar's peak block RMS as active.
 
 From the repository root with the project environment active, run the
 following commands. The downloader fetches only the 24 WAVs in `Real/test`
-(about 95 MB compressed) and verifies [each hash](../../fretline/benchmark/datasets/guitarduets.json).
+(about 95 MB compressed) and verifies [each hash](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/datasets/guitarduets.json).
 If byte ranges are unavailable, copy the eight `demo*` folders from
 `GuitarDuets/Real/test` into `.benchmark/datasets/guitarduets` and omit
 `--download`. Keep the original mixes and their exact clocks.
@@ -38,7 +38,7 @@ are outside this comparison.
 ## What the report measures
 
 The mono experiment bypasses full-band separation. It compares a single
-unsplit output, a soft 220 Hz crossover, and the [harmonic splitter](../../fretline/benchmark/multiguitar/harmonic.py).
+unsplit output, a soft 220 Hz crossover, and the [harmonic splitter](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/multiguitar/harmonic.py).
 The splitter estimates locally prominent pitches using up to six harmonics,
 compensates for broad changes in tone and level, and smooths the mask in time.
 The second output is the residual. Both pieces retain the original timing.

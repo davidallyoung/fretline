@@ -24,7 +24,7 @@ if (compare)
             !variants.TryAdd(name, Path.GetFullPath(fields[1])))
             throw new ArgumentException($"Expected a unique MODE=PATH after --compare. Got {spec}.");
     }
-    if (variants.Count == 0) throw new ArgumentException("Supply --compare python=PATH dotnet=PATH rust=PATH.");
+    if (variants.Count == 0) throw new ArgumentException("Supply --compare baseline=PATH rust=PATH.");
     if ((wait || reuse) && !variants.ContainsKey("release"))
         throw new ArgumentException("The --wait and --reuse variants require release=PATH.");
     if (wait) variants.Add("wait", variants["release"]);
@@ -85,14 +85,7 @@ for (int slot = 0; slot < modes.Length; slot++)
                 }
             };
             if (dll) info.ArgumentList.Add(host);
-            if (mode == "python")
-            {
-                info.WorkingDirectory = Path.GetFullPath(Option("python-root", "."));
-                info.ArgumentList.Add("-u");
-                info.ArgumentList.Add("-c");
-                info.ArgumentList.Add(ReferenceHost.Command);
-            }
-            else info.ArgumentList.Add("--parent");
+            info.ArgumentList.Add("--parent");
             if (compare) info.Environment["FRETLINE_KEEP_MEGA"] = mode == "reuse" ? "1" : "0";
             var clock = Stopwatch.StartNew();
             using var process = Process.Start(info) ?? throw new InvalidOperationException("Host did not launch.");

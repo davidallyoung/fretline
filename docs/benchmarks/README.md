@@ -75,12 +75,12 @@ keep their original output defaults. The new `prepare` commands use
 
 ## Development
 
-Under [fretline/benchmark](../../fretline/benchmark), `cli.py` defines the commands.
-The [datasets](../../fretline/benchmark/datasets) package prepares inputs and
-keeps the AlbumDB checksums and note labels together. [Scoring](../../fretline/benchmark/scoring)
+Under [fretline/benchmark](https://github.com/davidallyoung/fretline/tree/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark), `cli.py` defines the commands.
+The [datasets](https://github.com/davidallyoung/fretline/tree/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/datasets) package prepares inputs and
+keeps the AlbumDB checksums and note labels together. [Scoring](https://github.com/davidallyoung/fretline/tree/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/scoring)
 contains note matching, mix measures and the click probe.
-[Passages](../../fretline/benchmark/passages) contains the passage runner, comparison
-and report. [Multi-guitar](../../fretline/benchmark/multiguitar) contains the duet
+[Passages](https://github.com/davidallyoung/fretline/tree/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/passages) contains the passage runner, comparison
+and report. [Multi-guitar](https://github.com/davidallyoung/fretline/tree/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/multiguitar) contains the duet
 experiment, whole-song runner, identity metrics and report. Both workflows
 use `environment.py` for fingerprints and `replay.py` for browser playback.
 

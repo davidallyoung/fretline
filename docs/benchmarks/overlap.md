@@ -33,7 +33,7 @@ audio in the benchmark. They do not establish that the app knows a player's name
 
 ## Reading the report
 
-The [scorer](../../fretline/benchmark/multiguitar/overlap.py) checks the WAV
+The [scorer](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/multiguitar/overlap.py) checks the WAV
 hashes and clock. A take is active within 40 dB of its own peak 100 ms block
 RMS. Require two consecutive blocks, then bridge single-block gaps. Use
 `--threshold -30` and `--threshold -50` to check sensitivity. Tails and

@@ -17,7 +17,7 @@ python -m fretline.benchmark run .benchmark/datasets/real/extended.json .benchma
 The first command fetches about 9 MB. The extended set adds about 820 MB, including
 GuitarSet's microphone and annotation archives. Mega weights are separate.
 Omit `--download` to rebuild offline. Both modes
-check every input against the SHA-256 values in [real.py](../../fretline/benchmark/datasets/real.py).
+check every input against the SHA-256 values in [real.py](https://github.com/davidallyoung/fretline/blob/cd73a93703c3ea616c90f1bfcb5f73bdf545f4b4/fretline/benchmark/datasets/real.py).
 If byte ranges are unavailable, extract the named files below into `.benchmark/datasets/real/`
 without their parent folders. Existing inputs with a checksum mismatch fail preparation.
 Once a manifest exists, the runner reports absent clips as missing datasets.

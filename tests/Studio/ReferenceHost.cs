@@ -14,29 +14,6 @@ internal static class ReferenceHost
             throw new InvalidDataException("Balanced tab or capo tab differs between runs.");
     }
 
-    // Runs exclusively in the separate historical checkout when benchmarking Python.
-    internal const string Command = """
-        import os, sys, logging, threading
-        from pathlib import Path
-        from fretline import paths
-        paths.SESSION_DIR = Path(os.environ["FRETLINE_SESSION"])
-        paths.MODELS_DIR = Path(os.environ["FRETLINE_MODELS"])
-        from fretline.web import app
-        logging.getLogger("werkzeug").setLevel(logging.WARNING)
-        with app.own_session(paths.SESSION_DIR), app.StudioServer("127.0.0.1", 0, app.app) as server:
-            app.prepare()
-            print("http://127.0.0.1:" + str(server.server_port), flush=True)
-            thread = threading.Thread(target=server.serve_forever)
-            thread.start()
-            sys.stdin.readline()
-            server.shutdown()
-            thread.join()
-            app.worker.shutdown()
-            for track in app.tracks.values():
-                if track.folder:
-                    track.folder.cleanup()
-        """;
-
     private static readonly Dictionary<string,byte[]> audio = new();
     private static double? ComparePcm(string name, byte[] wav)
     {

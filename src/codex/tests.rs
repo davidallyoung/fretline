@@ -173,10 +173,44 @@ fn parallel_failure_preserves_in_flight_result() -> Result<()> {
     Ok(())
 }
 
+#[test]
+fn defaults_to_three_workers_and_respects_lower_limits() {
+    assert_eq!(worker_count(None), 3);
+    assert_eq!(worker_count(Some("1")), 1);
+    assert_eq!(worker_count(Some("2")), 2);
+    assert_eq!(worker_count(Some("3")), 3);
+    assert_eq!(worker_count(Some("4")), 1);
+}
+
+#[tokio::test]
+async fn wrong_model_or_effort_stops_before_audio() {
+    for (model, effort) in [("other", "low"), ("gpt-6.3-astra", "high")] {
+        let replies = format!(
+            "{}\n{}",
+            json!({"id":1,"result":{}}),
+            json!({"id":2,"result":{"model":model,"reasoningEffort":effort,"thread":{"id":"session"}}})
+        );
+        let mut sent = vec![];
+        let result = session::exchange(
+            replies.as_bytes(),
+            &mut sent,
+            Path::new("temporary"),
+            &[0.2; 441],
+            "transcribe",
+            "",
+        )
+        .await;
+        assert!(result.is_err());
+        let sent = std::str::from_utf8(&sent).unwrap();
+        assert!(sent.contains("thread/start"));
+        assert!(!sent.contains("turn/start"));
+    }
+}
+
 async fn protocol(tool: &str, calls: usize, effort: &str) -> Result<Vec<Value>> {
     let mut messages = vec![
         json!({"id":1,"result":{}}),
-        json!({"id":2,"result":{"model":"test","reasoningEffort":"low","thread":{"id":"session"}}}),
+        json!({"id":2,"result":{"model":"gpt-6.3-astra","reasoningEffort":"low","thread":{"id":"session"}}}),
     ];
     for i in 0..calls {
         messages.push(json!({"id":4+i,"method":"item/tool/call","params":{"tool":tool,"arguments":{"centers_ms":[300]}}}));
@@ -200,7 +234,7 @@ async fn protocol(tool: &str, calls: usize, effort: &str) -> Result<Vec<Value>> 
         effort,
     )
     .await?;
-    assert_eq!(answer, ("[]".into(), "test".into()));
+    assert_eq!(answer, ("[]".into(), "gpt-6.3-astra".into()));
     Ok(std::str::from_utf8(&input)?
         .lines()
         .map(serde_json::from_str)
@@ -211,7 +245,8 @@ async fn protocol(tool: &str, calls: usize, effort: &str) -> Result<Vec<Value>> 
 async fn isolated_session_with_bounded_tools() -> Result<()> {
     let messages = protocol("spectrum", 1, "").await?;
     let params = &messages[2]["params"];
-    assert!(params.get("config").is_none());
+    assert_eq!(params["model"], "gpt-6.3-astra");
+    assert_eq!(params["config"]["model_reasoning_effort"], "low");
     assert_eq!(params["ephemeral"], true);
     assert_eq!(params["isolatedDynamicTools"], true);
     assert_eq!(params["environments"], json!([]));
