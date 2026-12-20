@@ -46,7 +46,7 @@ When **Separate tracks** finds distinct electric parts, each gets a waveform and
 
 ### Transcribe a full stem with Codex
 
-Select a guitar stem, set the tuning and capo, then click **Transcribe full stem** once. This starts online processing immediately, regardless of the playhead. The button shows the maximum number of Codex sessions for that stem. It requires a signed-in Codex CLI on your PATH with access to `gpt-6.3-astra`. **Generate tab** still runs locally without Codex.
+Select a guitar stem, set the tuning and capo, then click **Transcribe full stem** once. This starts online processing immediately, regardless of the playhead. The button shows the maximum number of Codex sessions for that stem. Sign in to Codex with access to `gpt-6.3-astra`. On Windows, the launcher uses `codex.exe` on PATH first, then checks the installed Codex desktop app. Restart Fretline after installing Codex. **Generate tab** still runs locally without Codex.
 
 Fretline uses **Astra with low reasoning effort** and runs **up to three Codex sessions in parallel**. Each audible section uses one session and counts toward usage limits. Fretline skips silence and assembles replies in song order. **Stop after active sections** lets requests in progress finish and prevents new ones. Resume the same stem with the same channel, tuning and capo before starting another Codex job. Completed sections from an interrupted run can be reused while the track remains loaded.
 

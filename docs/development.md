@@ -16,4 +16,4 @@ The last command exports the Git index, builds it, runs Rust tests including sav
 
 ## Inspect audio work
 
-The optional Aspire project starts the same launcher with local diagnostics enabled. Start it with `aspire run --project aspire/apphost.mts`. Use `FRETLINE_UI=browser` for browser mode. Inspect a split separately from tab generation. The browser's polling interval can dominate time to rendered frets after a fast detection. Diagnostics should use fixed action names and durations without titles, file paths or audio.
+The optional Aspire project starts the same launcher with local diagnostics enabled. Run `aspire run` from the repository root. The root `aspire.config.json` points Aspire to `aspire/apphost.mts` so it skips discovery of the C# test and diagram projects. Use `FRETLINE_UI=browser` for browser mode. Inspect a split separately from tab generation. The browser's polling interval can dominate time to rendered frets after a fast detection. Diagnostics should use fixed action names and durations without titles, file paths or audio.

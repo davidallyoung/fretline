@@ -7,6 +7,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$originalPath = $env:Path
 Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 try {
     . ./tools/Environment.ps1 -Models $Models
@@ -36,6 +37,21 @@ try {
     }
     $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "target" }
     $binary = (Resolve-Path "$target/release/fretline.exe").Path
+    if ($IsWindows -and !(Get-Command codex.exe -CommandType Application -ErrorAction SilentlyContinue)) {
+        try {
+            $package = Get-AppxPackage -Name OpenAI.Codex -ErrorAction Stop |
+                Where-Object PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' |
+                Select-Object -First 1
+            if ($package.InstallLocation) {
+                $resources = Join-Path $package.InstallLocation 'app/resources'
+                if (Test-Path -LiteralPath (Join-Path $resources 'codex.exe') -PathType Leaf) {
+                    $env:Path += ";$resources"
+                }
+            }
+        } catch {
+            Write-Verbose "Codex desktop discovery unavailable. Local transcription is still available."
+        }
+    }
     if ($Mode -eq "server" -and !$Check) {
         & $binary
         if ($LASTEXITCODE) { throw "Fretline exited with code $LASTEXITCODE." }
@@ -96,5 +112,6 @@ try {
     }
 } finally {
     if ($Check) { $env:FRETLINE_PORT = $originalPort }
+    $env:Path = $originalPath
     Pop-Location
 }

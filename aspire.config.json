@@ -1,0 +1,6 @@
+{
+  "appHost": {
+    "path": "aspire/apphost.mts",
+    "language": "typescript/nodejs"
+  }
+}
