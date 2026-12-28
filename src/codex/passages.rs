@@ -2,6 +2,8 @@ use super::{Settings, section_count};
 use crate::tablature::{FRETS, Group, Placement};
 use anyhow::{Context, Result, ensure};
 
+pub(super) const INVALID_NOTES: &str = "Codex returned invalid notes for this section.";
+
 #[derive(Clone, Default)]
 pub(super) struct Section {
     pub groups: Vec<Group>,
@@ -66,9 +68,8 @@ No other text or markdown. Return [] if there are no clear guitar notes."
     }
 
     pub fn parse(&self, answer: &str, settings: &Settings) -> Result<Vec<Group>> {
-        const INVALID: &str = "Codex returned invalid notes for this section.";
-        let rows: Vec<[i32; 4]> = serde_json::from_str(answer).context(INVALID)?;
-        ensure!(rows.len() <= 512, INVALID);
+        let rows: Vec<[i32; 4]> = serde_json::from_str(answer).context(INVALID_NOTES)?;
+        ensure!(rows.len() <= 512, INVALID_NOTES);
         let mut groups: Vec<Group> = vec![];
         let mut previous = 0.;
         for [ms, pitch, string, fret] in rows {
@@ -78,10 +79,10 @@ No other text or markdown. Return [] if there are no clear guitar notes."
                     && (1..=6).contains(&string)
                     && (0..=FRETS - settings.capo).contains(&fret)
                     && pitch == settings.tuning[6 - string as usize] + settings.capo + fret,
-                INVALID
+                INVALID_NOTES
             );
             let start = (self.start + ms as usize) as f64 / 1000.;
-            ensure!(start >= previous, INVALID);
+            ensure!(start >= previous, INVALID_NOTES);
             previous = start;
             if groups.last().is_none_or(|g| start - g.time > 0.04) {
                 groups.push(Group {
@@ -90,7 +91,7 @@ No other text or markdown. Return [] if there are no clear guitar notes."
                 });
             }
             let chord = groups.last_mut().unwrap();
-            ensure!(chord.notes.iter().all(|n| n.string != string), INVALID);
+            ensure!(chord.notes.iter().all(|n| n.string != string), INVALID_NOTES);
             chord.notes.push(Placement {
                 string,
                 fret,

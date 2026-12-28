@@ -1,6 +1,12 @@
 use super::*;
 use base64::prelude::*;
-use std::{fs, sync::Barrier};
+use std::{
+    collections::HashSet,
+    fs,
+    sync::{Barrier, Condvar, atomic::AtomicUsize},
+    thread,
+    time::Duration,
+};
 
 fn setup(seconds: usize) -> Result<tempfile::TempDir> {
     let temp = tempfile::tempdir()?;
@@ -174,12 +180,117 @@ fn parallel_failure_preserves_in_flight_result() -> Result<()> {
 }
 
 #[test]
-fn defaults_to_three_workers_and_respects_lower_limits() {
-    assert_eq!(worker_count(None), 3);
-    assert_eq!(worker_count(Some("1")), 1);
-    assert_eq!(worker_count(Some("2")), 2);
-    assert_eq!(worker_count(Some("3")), 3);
-    assert_eq!(worker_count(Some("4")), 1);
+fn defaults_to_six_workers_and_bounds_overrides() {
+    assert_eq!(worker_count(None), 6);
+    assert_eq!(worker_count(Some("")), 6);
+    for n in 1..=12 {
+        assert_eq!(worker_count(Some(&n.to_string())), n);
+    }
+    for invalid in ["0", "-1", "13", "invalid"] {
+        assert_eq!(worker_count(Some(invalid)), 1);
+    }
+}
+
+#[test]
+fn six_workers_overlap_and_drain_seven_sections() -> Result<()> {
+    let temp = setup(7 * 14)?;
+    let current = job(&temp, "both", 0, None)?;
+    let threads = Mutex::new(HashSet::new());
+    let gate = Condvar::new();
+    let calls = AtomicUsize::new(0);
+    current.execute(worker_count(None), &|_, _| {
+        calls.fetch_add(1, Ordering::Relaxed);
+        let mut seen = threads.lock().unwrap();
+        seen.insert(thread::current().id());
+        gate.notify_all();
+        let (seen, _) = gate
+            .wait_timeout_while(seen, Duration::from_secs(5), |s| s.len() < 6)
+            .unwrap();
+        ensure!(seen.len() == 6, "Expected six simultaneous workers");
+        Ok(("[[1000,40,6,0]]".into(), "model".into()))
+    });
+    let status = current.status();
+    assert_eq!(status["ready"], true, "{status}");
+    assert_eq!(threads.into_inner().unwrap().len(), 6);
+    assert_eq!(calls.load(Ordering::Relaxed), 7);
+    assert_eq!(status["groups"].as_array().unwrap().len(), 7);
+    Ok(())
+}
+
+#[test]
+fn invalid_notes_retry_after_later_sections_in_song_order() -> Result<()> {
+    let temp = setup(42)?;
+    let current = job(&temp, "both", 0, None)?;
+    let calls = AtomicUsize::new(0);
+    current.execute(1, &|clip, _| {
+        let answer = match calls.fetch_add(1, Ordering::Relaxed) {
+            0 => "[[500,42,6,0]]",
+            1 => "[[1000,45,5,0]]",
+            2 => "[[1000,50,4,0]]",
+            3 => {
+                assert!(clip[22050] > 0.);
+                assert_eq!(current.status()["completed"], 2);
+                "[[500,40,6,0]]"
+            }
+            _ => panic!("unexpected extra session"),
+        };
+        Ok((answer.into(), "model".into()))
+    });
+    assert_eq!(calls.load(Ordering::Relaxed), 4);
+    let status = current.status();
+    assert_eq!(status["ready"], true);
+    assert_eq!(status["groups"][0]["time"], 0.5);
+    assert_eq!(status["groups"][1]["time"], 14.5);
+    assert_eq!(status["groups"][2]["time"], 28.5);
+    Ok(())
+}
+
+#[test]
+fn persistent_invalid_notes_leave_a_resumable_gap() -> Result<()> {
+    let temp = setup(56)?;
+    let original = job(&temp, "both", 0, None)?;
+    let calls = AtomicUsize::new(0);
+    original.execute(2, &|clip, _| {
+        calls.fetch_add(1, Ordering::Relaxed);
+        let answer = if clip[22050] > 0. {
+            "bad"
+        } else {
+            "[[1000,40,6,0]]"
+        };
+        Ok((answer.into(), "model".into()))
+    });
+    let status = original.status();
+    assert_eq!(calls.load(Ordering::Relaxed), 5);
+    assert_eq!(status["ready"], true);
+    assert_eq!(status["resumable"], true);
+    assert_eq!(status["missing"], json!([1]));
+    assert_eq!(status["groups"].as_array().unwrap().len(), 3);
+    assert_eq!(status["groups"][0]["time"], 14.5);
+    let resumed = job(&temp, "both", 0, Some(&original))?;
+    resumed.execute(2, &|clip, _| {
+        assert!(clip[22050] > 0.);
+        Ok(("[[500,40,6,0]]".into(), "model".into()))
+    });
+    assert_eq!(resumed.status()["groups"].as_array().unwrap().len(), 4);
+    assert!(resumed.status().get("missing").is_none());
+    Ok(())
+}
+
+#[test]
+fn stop_during_invalid_reply_prevents_new_sessions() -> Result<()> {
+    let temp = setup(42)?;
+    let current = job(&temp, "both", 0, None)?;
+    let calls = AtomicUsize::new(0);
+    current.execute(1, &|_, _| match calls.fetch_add(1, Ordering::Relaxed) {
+        0 => Ok(("[[500,40,6,0]]".into(), "model".into())),
+        1 => {
+            current.stop();
+            Ok(("invalid".into(), "model".into()))
+        }
+        _ => panic!("started another section after stop"),
+    });
+    assert_eq!(current.status(), json!({"stopped":true,"resumable":true}));
+    Ok(())
 }
 
 #[tokio::test]

@@ -6,11 +6,11 @@ use anyhow::{Context, Result, ensure};
 use passages::{Section, Window};
 use serde_json::{Map, Value, json};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, VecDeque},
     path::{Path, PathBuf},
     sync::{
         Mutex, MutexGuard,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicBool, Ordering},
     },
 };
 use uuid::Uuid;
@@ -34,12 +34,16 @@ struct Settings {
 struct Progress {
     status: Value,
     sections: BTreeMap<usize, Section>,
+    pending: VecDeque<(usize, bool)>,
+    retries: usize,
 }
 
 impl Progress {
     fn update(&mut self, total: usize, workers: usize) {
-        let completed = self.sections.len();
-        self.status = json!({"stage":"Transcribing","completed":completed,"total":total,"workers":workers,"section":total.min(completed+1)});
+        self.status = json!({
+            "stage":"Transcribing", "completed":self.sections.len(), "total":total,
+            "workers":workers, "retries":self.retries
+        });
     }
 }
 
@@ -54,9 +58,12 @@ type Request<'a> = dyn Fn(&[f32], &str) -> Result<(String, String)> + Sync + 'a;
 
 fn worker_count(setting: Option<&str>) -> usize {
     match setting {
-        None | Some("" | "3") => 3,
-        Some("2") => 2,
-        _ => 1,
+        None | Some("") => 6,
+        Some(value) => value
+            .parse::<usize>()
+            .ok()
+            .filter(|n| (1..=12).contains(n))
+            .unwrap_or(1),
     }
 }
 
@@ -104,6 +111,8 @@ impl Job {
             progress: Mutex::new(Progress {
                 status: json!({"stage":"Queued"}),
                 sections,
+                pending: VecDeque::new(),
+                retries: 0,
             }),
         })
     }
@@ -166,17 +175,17 @@ impl Job {
         let windows = Window::for_song((samples.len() * 1000).div_ceil(44100));
         let total = windows.len();
         let mut progress = self.progress();
-        let missing: Vec<_> = (0..total)
+        progress.pending = (0..total)
             .filter(|i| !progress.sections.contains_key(i))
+            .map(|i| (i, false))
             .collect();
-        let workers = workers.min(missing.len());
+        let workers = workers.min(progress.pending.len());
         progress.update(total, workers);
         drop(progress);
 
-        let cursor = AtomicUsize::new(0);
         let work = || -> Result<()> {
             while !self.stopped() {
-                let Some(&i) = missing.get(cursor.fetch_add(1, Ordering::Relaxed)) else {
+                let Some((i, retry)) = self.progress().pending.pop_front() else {
                     break;
                 };
                 let window = &windows[i];
@@ -185,8 +194,18 @@ impl Job {
                         break;
                     }
                     let (answer, model) = request(&clip, &window.prompt(&self.settings))?;
+                    let Ok(groups) = window.parse(&answer, &self.settings) else {
+                        // Bad notes affect only this window. Give untouched windows priority.
+                        if !retry {
+                            let mut progress = self.progress();
+                            progress.pending.push_back((i, true));
+                            progress.retries += 1;
+                            progress.update(total, workers);
+                        }
+                        continue;
+                    };
                     Section {
-                        groups: window.parse(&answer, &self.settings)?,
+                        groups,
                         model: Some(model),
                     }
                 } else {
@@ -216,14 +235,28 @@ impl Job {
             Ok(())
         })?;
         let mut progress = self.progress();
-        if progress.sections.len() != total {
+        if self.stopped() && progress.sections.len() != total {
             return Ok(None);
         }
-        let sections = std::mem::take(&mut progress.sections)
-            .into_values()
-            .collect::<Vec<_>>();
+        let missing: Vec<_> = (0..total)
+            .filter(|i| !progress.sections.contains_key(i))
+            .map(|i| i + 1)
+            .collect();
+        // Keep validated sections for Resume. Empty placeholders preserve the
+        // original window boundaries without treating gaps as successful silence.
+        let sections: Vec<_> = if missing.is_empty() {
+            std::mem::take(&mut progress.sections).into_values().collect()
+        } else {
+            (0..total)
+                .map(|i| progress.sections.get(&i).cloned().unwrap_or_default())
+                .collect()
+        };
         drop(progress);
         let groups = passages::join(&windows, &sections);
+        ensure!(
+            !groups.is_empty() || missing.is_empty(),
+            passages::INVALID_NOTES
+        );
         ensure!(
             !groups.is_empty(),
             "Codex found no clear notes on this stem."
@@ -231,9 +264,12 @@ impl Job {
         let mut models: Vec<_> = sections.iter().filter_map(|s| s.model.as_deref()).collect();
         models.sort_unstable();
         models.dedup();
-        Ok(Some(
-            json!({"ready":true,"groups":groups,"model":models.join(", ")}),
-        ))
+        let mut status = json!({"ready":true,"groups":groups,"model":models.join(", ")});
+        if !missing.is_empty() {
+            status["missing"] = json!(missing);
+            status["resumable"] = json!(true);
+        }
+        Ok(Some(status))
     }
 }
 

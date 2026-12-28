@@ -46,13 +46,15 @@ When **Separate tracks** finds distinct electric parts, each gets a waveform and
 
 ### Transcribe a full stem with Codex
 
-Select a guitar stem, set the tuning and capo, then click **Transcribe full stem** once. This starts online processing immediately, regardless of the playhead. The button shows the maximum number of Codex sessions for that stem. Sign in to Codex with access to `gpt-6.3-astra`. On Windows, the launcher uses `codex.exe` on PATH first, then checks the installed Codex desktop app. Restart Fretline after installing Codex. **Generate tab** still runs locally without Codex.
+Select a guitar stem, set the tuning and capo, then click **Transcribe full stem** once. This starts online processing immediately, regardless of the playhead. The studio shows the section count and maximum number of Codex sessions, including retries. Sign in to Codex with access to `gpt-6.3-astra`. On Windows, the launcher uses `codex.exe` on PATH first, then checks the installed Codex desktop app. Restart Fretline after installing Codex. **Generate tab** still runs locally without Codex.
 
-Fretline uses **Astra with low reasoning effort** and runs **up to three Codex sessions in parallel**. Each audible section uses one session and counts toward usage limits. Fretline skips silence and assembles replies in song order. **Stop after active sections** lets requests in progress finish and prevents new ones. Resume the same stem with the same channel, tuning and capo before starting another Codex job. Completed sections from an interrupted run can be reused while the track remains loaded.
+Fretline uses **Astra with low reasoning effort** and runs **up to six Codex sessions in parallel** by default. Fretline skips silence. If a reply contains invalid notes, Fretline keeps going and queues that section behind the remaining work for one automatic retry. Each attempt counts toward usage limits. Connection, sign-in and setup errors still stop the job.
 
-To [adjust speed and reasoning](docs/benchmarks/effort.md), set `FRETLINE_CODEX_WORKERS` to `1`, `2` or `3` and `FRETLINE_CODEX_EFFORT` to `low`, `medium`, `high`, `xhigh` or `max` before launching. Fretline checks the model and effort before sending audio. These settings apply only to Fretline.
+**Stop after active sections** lets requests in progress finish and prevents new ones. Resume the same stem with the same channel, tuning and capo before starting another Codex job. Completed sections from an interrupted run can be reused while the track remains loaded.
 
-The new tab appears when the entire stem is ready. **Show local tab** compares versions. **Undo** discards the Codex result. Filters and neck guidance apply to the local version. Export TXT before reloading or switching songs. The [blind transcription results](docs/benchmarks/codex.md) cover short clips. Accuracy across whole stems still needs evaluation.
+To [adjust speed and reasoning](docs/benchmarks/effort.md), set `FRETLINE_CODEX_WORKERS` to a number from `1` through `12` and `FRETLINE_CODEX_EFFORT` to `low`, `medium`, `high`, `xhigh` or `max` before launching. Fretline checks the model and effort before sending audio. These settings apply only to Fretline.
+
+Fretline assembles the results in song order. If any sections still fail validation, the partial tab lists the missing section numbers. Choose **Resume transcription** to retry only those gaps with the same settings. If no usable notes remain, the previous tab stays in place. **Show local tab** compares versions. **Undo** discards the Codex result. Filters and neck guidance apply to the local version. Export TXT before reloading or switching songs. The [blind transcription results](docs/benchmarks/codex.md) cover short clips. Accuracy across whole stems still needs evaluation.
 
 ### What stays on this computer?
 

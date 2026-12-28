@@ -570,8 +570,8 @@ function codexControls(){
   const available=edits && tabs.has(tabKey());
   const duration=stems()[part].duration;
   const side=channel()==='both'?'':' · '+$('channel').selectedOptions[0].text;
-  $('codexUsage').textContent=names[part]+side+' · '+clock(duration)+' · Sends the full stem online using up to '+
-    sessions+' Codex session'+(sessions===1?'':'s')+'.';
+  $('codexUsage').textContent=names[part]+side+' · '+clock(duration)+' · Sends the full stem online in '+
+    sessions+' section'+(sessions===1?'':'s')+'. Invalid notes get one retry (up to '+(2*sessions)+' sessions total).';
   $('codexSend').hidden=!!codexJob;
   $('codexSend').disabled=busy;
   $('codexSend').textContent=codexResume===positionKey()?'Resume transcription':'Transcribe full stem';
@@ -582,7 +582,9 @@ function codexControls(){
     $(id).disabled=busy;
   }
   $('codexCompare').textContent=edits?.enabled?'Show local tab':'Show Codex tab';
-  const info=available?(edits.enabled?'Showing full Codex tab':'Showing local tab')+' · '+edits.model:'';
+  const gaps=edits?.missing;
+  const label=gaps?.length?'Partial Codex tab · Missing section'+(gaps.length===1?'':'s')+' '+gaps.join(', '):'Showing full Codex tab';
+  const info=available?(edits.enabled?label:'Showing local tab')+' · '+edits.model:'';
   $('codexStatus').textContent=codexJob?.stopping?'Finishing active sections…':codexMessage || info;
 }
 $('codexSend').onclick=()=>task('tab',async()=>{
@@ -601,7 +603,8 @@ $('codexSend').onclick=()=>task('tab',async()=>{
     while(true){
       const result=await api(codexJob.url);
       if(result.ready){
-        codexEdits.set(key,{enabled:true,groups:result.groups,model:result.model});
+        if(result.resumable)codexResume=key;
+        codexEdits.set(key,{enabled:true,groups:result.groups,model:result.model,missing:result.missing});
         codexMessage='';
         showTab(tabs.get(tabKey()));
         break;
@@ -612,9 +615,10 @@ $('codexSend').onclick=()=>task('tab',async()=>{
         break;
       }
       $('codexStop').textContent=result.workers>1?'Stop after active sections':'Stop after section';
-      codexMessage=result.workers>1?
-        'Transcribing in parallel · '+result.completed+' of '+result.total+' sections complete':
-        result.section?'Transcribing section '+result.section+' of '+result.total+'…':'Waiting for Codex…';
+      codexMessage=result.total?
+        'Transcribing · '+result.completed+' of '+result.total+' sections complete'+
+        (result.retries?' · '+result.retries+' section'+(result.retries===1?'':'s')+' sent for retry':''):
+        'Waiting for Codex…';
       codexControls();
       await new Promise(resolve=>setTimeout(resolve,1000));
     }
@@ -936,8 +940,9 @@ function renderTab(){
   activeRow=-1; sync();
 }
 $('export').onclick=()=>measure('export',()=>{
-  const edited=codexEdits.get(positionKey())?.enabled;
-  const title=$('title').textContent+' - '+modelName+' - '+names[part]+(channel()==='both'?'':' - '+$('channel').selectedOptions[0].text)+(edited?' - Codex':'');
+  const edits=codexEdits.get(positionKey());
+  const suffix=edits?.enabled?(edits.missing?.length?' - Partial Codex tab':' - Codex'):'';
+  const title=$('title').textContent+' - '+modelName+' - '+names[part]+(channel()==='both'?'':' - '+$('channel').selectedOptions[0].text)+suffix;
   const text=tabText({
     title, tuning, capo, groups:tab.groups, key:referenceKey(),
     notes:showNotes.checked?attacks:null,
