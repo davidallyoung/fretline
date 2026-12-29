@@ -10,7 +10,7 @@ cargo test --locked --release -- --include-ignored
 ./tests/Verify.ps1
 ```
 
-The last command exports the Git index, builds it, runs Rust tests including saved guitar model parity, then starts the staged executable twice under separate HTTP and browser harnesses. Results live under `.session/verify-*`. Each run uses private ports and disposable audio. Use `-Models PATH` with a shared cache. Keep `LIBTORCH` and `ORT_DYLIB_PATH` set if using external installations. For an authorized live video smoke test set `FRETLINE_TEST_YOUTUBE` to its URL before running verification.
+The last command exports the Git index, builds it, runs Rust tests including saved guitar model parity, then starts the staged executable twice under separate HTTP and browser harnesses. Results live under `.session/verify-*`. Each run uses private ports and disposable audio. Use `-Models PATH` with a shared cache. Keep `LIBTORCH` and `ORT_DYLIB_PATH` set if using external installations.
 
 [Studio architecture](rust.md) describes the queue, model boundary and track lifecycle. [Benchmarks](benchmarks/backends.md) explains how to compare the three backends. Earlier dataset preparation and training tools are available in the historical checkout at `cd73a93`.
 

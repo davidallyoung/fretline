@@ -312,7 +312,7 @@ function controls() {
   $('channelRow').hidden=!isolated || positions.includes(part) || !!stems()?.[part]?.primary;
   for(const btn of $('partButtons').querySelectorAll('button,select'))btn.disabled=busy;
   for(const id of ['play','restart','seek','mix','guitar']) $(id).disabled=!track;
-  for(const id of ['load','youtube','split','reset','tuning','channel','filter','detector']) $(id).disabled=busy;
+  for(const id of ['load','split','reset','tuning','channel','filter','detector']) $(id).disabled=busy;
   for(const s of $('strings').children) s.disabled=busy;
   $('minus').disabled=busy || capo===0;
   $('plus').disabled=busy || capo===12;
@@ -481,15 +481,11 @@ function updateSheet(){
   measure('render',renderTab,taskParent);
   controls();
 }
-async function openSong(file,link,resume=false) {
-  await task(link?'youtube':file?'import':'open',async()=>{
+async function openSong(file,resume=false) {
+  await task(file?'import':'open',async()=>{
     audio.pause();
     let next;
-    if(link) {
-      notice('Importing audio from YouTube…');
-      next=await api('/load','POST',JSON.stringify({url:link}));
-      $('link').value='';
-    } else if(file) {
+    if(file) {
       if(file.size>300*1024*1024) throw new Error('Choose a file under 300 MB.');
       notice('Reading '+file.name+'…');
       const form=new FormData();
@@ -522,7 +518,7 @@ async function openSong(file,link,resume=false) {
     const isDemo=next.id==='demo';
     $('title').textContent=next.title || (file?file.name.replace(/\.[^.]+$/,''):'Night Drive');
     $('title').title=$('title').textContent;
-    const format=link?'YouTube':file?file.name.split('.').pop().toUpperCase():'WAV';
+    const format=file?file.name.split('.').pop().toUpperCase():'WAV';
     $('meta').textContent=format+'  ·  Stereo  ·  44.1 kHz';
     $('demo').hidden=!isDemo;
     $('reset').hidden=isDemo;
@@ -648,21 +644,9 @@ function changeEdits(undo){
 $('codexCompare').onclick=()=>changeEdits(false);
 $('codexUndo').onclick=()=>changeEdits(true);
 $('load').onclick=()=>$('file').click();
-$('youtube').onclick=()=>{
-  $('linkDialog').showModal();
-  $('link').select();
-};
-$('cancel').onclick=()=>$('linkDialog').close();
-$('linkForm').onsubmit=e=>{
-  e.preventDefault();
-  const link=$('link').value.trim();
-  if(!link) return $('link').focus();
-  $('linkDialog').close();
-  openSong(null,link);
-};
 $('file').onchange=e=>{if(e.target.files.length) openSong(e.target.files[0]);e.target.value=''};
 $('reset').onclick=()=>openSong();
-$('saved').onclick=()=>openSong(null,null,true);
+$('saved').onclick=()=>openSong(null,true);
 window.ondragover=e=>e.preventDefault();
 window.ondrop=e=>{e.preventDefault();if(e.dataTransfer.files.length)openSong(e.dataTransfer.files[0])};
 
@@ -960,4 +944,4 @@ window.addEventListener('pagehide', event=>{
     fetch('/track/'+track.id,{method:'DELETE',headers:{'X-Fretline':'local'},keepalive:true}).catch(()=>{});
   }
 });
-openSong(null,null,!new URLSearchParams(location.search).has('demo'));
+openSong(null,!new URLSearchParams(location.search).has('demo'));

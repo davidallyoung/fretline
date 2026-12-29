@@ -1,7 +1,7 @@
 use crate::{
     requests::Request as Analysis,
     studio::{Studio, Track},
-    telemetry, youtube,
+    telemetry,
 };
 use axum::{
     Json, Router,
@@ -87,46 +87,32 @@ async fn load(State(app): State<App>, req: Request) -> Data {
         .tempdir_in(&app.session)
         .map_err(Error::internal)?;
     let source = dir.join("source");
-    let title = if req
-        .headers()
-        .get(header::CONTENT_TYPE)
-        .is_some_and(|h| h.as_bytes().starts_with(b"application/json"))
-    {
-        let data = body(req).await?;
-        Some(
-            youtube::fetch(data["url"].as_str().unwrap_or(""), &source, &app.models)
-                .await
-                .map_err(|e| Error::bad(&e.to_string()))?,
-        )
-    } else {
-        let missing = || Error::bad("Select an audio file first.");
-        let mut form = Multipart::from_request(req, &())
+    let missing = || Error::bad("Select an audio file first.");
+    let mut form = Multipart::from_request(req, &())
+        .await
+        .map_err(|_| missing())?;
+    loop {
+        let mut field = form
+            .next_field()
             .await
-            .map_err(|_| missing())?;
-        loop {
-            let mut field = form
-                .next_field()
-                .await
-                .map_err(|_| missing())?
-                .ok_or_else(missing)?;
-            if field.name() != Some("file") || field.file_name().is_none() {
-                continue;
-            }
-            let mut file = tokio::fs::File::create(&source)
-                .await
-                .map_err(Error::internal)?;
-            while let Some(chunk) = field
-                .chunk()
-                .await
-                .map_err(|e| Error(e.status(), e.body_text()))?
-            {
-                file.write_all(&chunk).await.map_err(Error::internal)?;
-            }
-            file.flush().await.map_err(Error::internal)?;
-            break;
+            .map_err(|_| missing())?
+            .ok_or_else(missing)?;
+        if field.name() != Some("file") || field.file_name().is_none() {
+            continue;
         }
-        None
-    };
+        let mut file = tokio::fs::File::create(&source)
+            .await
+            .map_err(Error::internal)?;
+        while let Some(chunk) = field
+            .chunk()
+            .await
+            .map_err(|e| Error(e.status(), e.body_text()))?
+        {
+            file.write_all(&chunk).await.map_err(Error::internal)?;
+        }
+        file.flush().await.map_err(Error::internal)?;
+        break;
+    }
     let mix = dir.join("mix.wav");
     let invalid = || Error::bad("Could not read that song. Try a WAV, MP3, FLAC or M4A file.");
     let mut ffmpeg = Command::new(app.models.join("ffmpeg.exe"));
@@ -173,7 +159,7 @@ async fn load(State(app): State<App>, req: Request) -> Data {
         .map_err(Error::internal)?
         .map_err(Error::internal)?;
     let _ = guard.keep();
-    let response = json!({"id":key,"mix":track.mix,"title":title});
+    let response = json!({"id":key,"mix":track.mix,"title":null});
     app.tracks.lock().unwrap().insert(key, track);
     Ok(Json(response))
 }

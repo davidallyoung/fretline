@@ -8,7 +8,6 @@ mod requests;
 mod studio;
 mod tablature;
 mod telemetry;
-mod youtube;
 
 use anyhow::{Context, Result, ensure};
 use std::{env, fs, path::PathBuf};

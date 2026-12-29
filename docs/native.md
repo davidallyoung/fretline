@@ -26,12 +26,6 @@ $env:FRETLINE_MODELS = 'D:\Fretline\models'
 
 The setup script sets process environment variables for the current shell. In new shells, set any custom paths again. Use `./tools/Start.ps1 -Mode server` for the loopback server alone. The default address is [127.0.0.1:7861](http://127.0.0.1:7861). Stop the server with Ctrl+C.
 
-## YouTube imports
-
-Standard setup downloads [yt-dlp 2026.12.12 for Windows x64](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12) and [Deno 2.9.9](https://github.com/denoland/deno/releases/tag/v2.9.9) into the model directory and verifies both SHA-256 digests. Only YouTube imports run these tools. yt-dlp bundles its own Python runtime and uses the installed copy of Deno for JavaScript. Fretline does not supply browser cookies. Use a single public recording you have permission to download.
-
-If you installed an earlier version, run `./tools/Setup.ps1` again and restart Fretline. Reuse your existing model directory and LibTorch SDK. To use an independently managed yt-dlp release, set `FRETLINE_YTDLP` to its absolute executable path before starting the studio.
-
 ## Offline checks
 
 With all assets present, verify them without downloading or building. Use an absolute `ORT_DYLIB_PATH` if ONNX Runtime lives outside the model folder.
@@ -53,7 +47,6 @@ Cargo needs its dependencies cached for the offline test. To change LibTorch ins
 | `guitar.npz` | Repository guitar refiner weights |
 | `nmp.onnx` and `onnxruntime.dll` | Basic Pitch with ONNX Runtime 1.32.0 |
 | `ffmpeg.exe` | Audio conversion |
-| `yt-dlp.exe` and `deno.exe` | YouTube audio imports |
 
 Setup extracts individual model files and FFmpeg from upstream distribution archives and the ONNX Runtime DLL from Microsoft's NuGet package. Rust verifies the Mega and CREPE checkpoints before reading their contiguous weights. The studio runs inference in process. CUDA is selected when available.
 

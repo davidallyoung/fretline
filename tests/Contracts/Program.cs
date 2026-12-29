@@ -39,7 +39,7 @@ try
     await Post("/playback-error", new { }, 200);
     await Post("/ui-timing", new { action = "unknown", ms = 5, ok = true });
     await Post("/ui-timing", new { action = new string('a', 256) });
-    Check("playlist", await Post("/load", new { url = "https://youtube.com/playlist?list=example" }));
+    Check("missing", await Post("/load", new { url = "https://example.invalid/audio" }));
     Check("missing", await Api("/load", 400, HttpMethod.Post, new ByteArrayContent([])));
     Check("malformed", await Upload("invalid wave"u8.ToArray(), 400));
     Check("consent", await Post("/codex/demo", new { part = "keys" }));

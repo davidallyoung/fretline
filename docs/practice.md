@@ -5,7 +5,7 @@
 ## Find the part
 
 1. A fresh installation opens **Night Drive**, a generated 16-second demo. MVSep Mega places the synthesized riff in **Keys**. Wait for its tab, click a fret to seek and use the speed menu to slow down playback.
-2. Choose **Load song** or drop an MP3, WAV, FLAC or M4A into the page. For an authorized YouTube download, choose **YouTube**, paste a single video URL and click **Import audio**. The limits are 300 MB and ten minutes.
+2. Choose **Load song** or drop an MP3, WAV, FLAC or M4A into the page. The limits are 300 MB and ten minutes.
 3. Click **Separate tracks** to run MVSep Mega. Select an instrument to solo it. Each row displays its waveform scaled to its own peak and average level in dBFS. **Full mix** switches playback for comparison without changing the selected tab source. Use the WAV link to save both channels. Tabs are generated only on request for your song.
 
 ## Set up the tab
@@ -26,7 +26,7 @@ The analyzer looks for a pulse between 60 and 200 BPM and repeating accents in 3
 
 ## Check the transcription
 
-For a solo, try **Single line**. In that mode or on **Electric guitar**, Auto favors fretted notes around the middle of the neck for single attacks and keeps small pitch steps on the same string when practical. Chords still favor low frets and open strings. YouTube imports contain only audio, so the original fingering is uncertain.
+For a solo, try **Single line**. In that mode or on **Electric guitar**, Auto favors fretted notes around the middle of the neck for single attacks and keeps small pitch steps on the same string when practical. Chords still favor low frets and open strings.
 
 To match a visible hand position, click a fret and choose **Neck position from here**. For example, **Frets 7–10** favors that range from the selected attack group until the next change. Click a later fret and choose **Auto** to end the preference. Click a timestamp to jump back or × to remove a change. Fret numbers are relative to the capo. The search can reach outside a preferred range to keep notes playable. Changes reuse detections and stay with this stem, channel, tuning and capo until you switch songs or reload. **Export TXT** includes the resulting frets.
 

@@ -16,7 +16,6 @@ flowchart LR
     Notes --> Frets[Fingering search]
     Jobs --> Consent[Opt-in stem job]
   end
-  Imports -->|one video| Y[yt-dlp and Deno]
   Imports --> F[FFmpeg]
   F --> WAV[(Session audio)]
   Parts --> WAV
@@ -32,7 +31,7 @@ flowchart LR
 | Player action | Owner and observable result |
 | --- | --- |
 | Open | The launcher starts the Rust process. A file lock protects the session directory. The studio restores the saved mix, materializes the bundled demo if needed and regenerates its Keys tab. |
-| Load | The server accepts a local upload or an individual video. FFmpeg decodes a bounded stereo WAV. The mix analysis returns waveform, level, key, beats and meter. Unsuccessful imports release their temporary directory. |
+| Load | The server accepts a local audio file. FFmpeg decodes a bounded stereo WAV. The mix analysis returns waveform, level, key, beats and meter. Unsuccessful imports release their temporary directory. |
 | Separate | The worker checks the checkpoint digest, performs overlapping inference, filters inactive stems, derives guitar parts and publishes the completed catalog. The HTTP runtime remains available for progress and playback. |
 | Generate | Basic Pitch uses ONNX Runtime. The guitar refiner and CREPE use native tensor operations. Rust handles events, filtering, placement, dropped notes and cached regeneration. |
 | Listen and export | The existing browser controls the media clock, synthesis, metronome, seek and text export. Only registered parts can be streamed. |

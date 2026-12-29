@@ -16,10 +16,7 @@
 <main class="wrap">
   <div class="heading"><h1>Guitar practice studio</h1>
     <input type="file" hidden id="file" accept=".mp3,.flac,.wav,.m4a,.aiff,.ogg,.aac,audio/*">
-    <div class="imports">
-      <button class="secondary" id="youtube" aria-haspopup="dialog"><svg viewBox="0 0 24 18" aria-hidden="true"><rect width="24" height="18" rx="5" fill="#ff5045"/><path d="M10 5v8l6-4Z" fill="white"/></svg>YouTube</button>
-      <button class="primary" id="load"><span data-icon="upload"></span>Load song</button>
-    </div>
+    <button class="primary" id="load"><span data-icon="upload"></span>Load song</button>
   </div>
   <div id="notice" role="status" hidden></div>
   <div class="workspace">
@@ -128,18 +125,6 @@
     <button class="plain" id="saved" hidden>Open saved song</button>
   </footer>
 </main>
-<dialog id="linkDialog" aria-labelledby="linkHeading">
-  <form id="linkForm">
-    <h2 id="linkHeading">Import from YouTube</h2>
-    <p>Choose one public video up to 10 minutes long. Check that YouTube and the rights holders authorize the download. A public link alone does not give permission.</p>
-    <label for="link">Video link</label>
-    <input type="text" inputmode="url" id="link" placeholder="https://www.youtube.com/watch?v=…" required maxlength="4096" autocomplete="off" spellcheck="false" autofocus>
-    <div class="imports">
-      <button type="button" class="secondary" id="cancel">Cancel</button>
-      <button type="submit" class="primary">Import audio</button>
-    </div>
-  </form>
-</dialog>
 <dialog id="rhythmDialog" aria-labelledby="rhythmHeading">
   <form id="rhythmForm">
     <h2 id="rhythmHeading">Metronome settings</h2>
@@ -154,7 +139,7 @@
     </div>
     <label class="alignBeat"><input type="checkbox" id="alignBeat"> Set beat one at <span id="beatPosition"></span></label>
     <p>Changing the tempo or setting beat one uses a steady click. In 6/8, 9/8 and 12/8 each click counts three eighth notes.</p>
-    <div class="imports">
+    <div class="rhythmActions">
       <button type="button" class="plain" id="autoRhythm">Use estimate</button>
       <button type="button" class="secondary" id="cancelRhythm">Cancel</button>
       <button type="submit" class="primary">Apply</button>
@@ -164,7 +149,7 @@
 <dialog id="help">
   <form method="dialog"><button aria-label="Close" class="plain">×</button></form>
   <h2>Using Fretline</h2>
-  <p>Load or drop a song, or choose <b>YouTube</b> and paste a video link. Then choose <b>Separate tracks</b>. MP3, WAV, FLAC and M4A are supported up to 10 minutes and 300 MB. YouTube imports use the internet. Separation and Generate tab run locally.</p>
+  <p>Choose <b>Load song</b> or drop an audio file onto the page. Then choose <b>Separate tracks</b>. MP3, WAV, FLAC and M4A are supported up to 10 minutes and 300 MB. Separation and Generate tab run locally.</p>
   <p><b>Codex transcription</b> · Choose a guitar stem, set tuning and capo, then select Transcribe full stem. This sends the stem and measurements online in short sections through your signed-in Codex CLI. The playhead has no effect. You can stop after a section, compare with the local tab and undo. Export before switching songs or closing the studio.</p>
   <p><b>Copyright and responsible use</b> · You’re responsible for the music you import and what you share. Check your rights to the recording and the composition before exporting or sharing stems or tabs. Fretline’s MIT license covers its original software. Models have separate terms.</p>
   <p>MVSep Mega looks for 53 categories, including instrument families and their individual members. Faint outputs can be leakage. A label doesn’t confirm that an instrument is present.</p>
@@ -172,7 +157,7 @@
   <p>When Fretline finds individual electric guitars, choose a part or play its suggested timestamp. Names are estimated from the sound and can be wrong. Open Advanced guitar options to compare separation methods and stereo positions. Some estimates can overlap.</p>
   <p>If notes from another part still appear, try the Balanced or Strong only filter. This removes less confident detections and can also drop quiet notes.</p>
   <p><b>Single line</b> follows one dominant pitch at a time. Try Left and Right separately for riffs. Use <b>Chords</b> for strumming or multiple notes at once.</p>
-  <p>Click a fret, then choose <b>Neck position from here</b> to favor four frets until the next change. Select <b>Auto</b> to resume automatic fingering, or remove a change with ×. Positions are relative to the capo. Notes can reach outside this range to keep a phrase playable. YouTube imports use audio only, so the app can’t see the player's hand.</p>
+  <p>Click a fret, then choose <b>Neck position from here</b> to favor four frets until the next change. Select <b>Auto</b> to resume automatic fingering, or remove a change with ×. Positions are relative to the capo. Notes can reach outside this range to keep a phrase playable.</p>
   <p>Turn on <b>Show notes</b> to see sounding pitches and octaves below the tab. Click a note to seek and see where you can play it in this tuning. String 1 is the top line. Dashed notes passed the filter but have no assigned fret. They appear in the note list in <b>Export TXT</b> and are silent in Tab playback.</p>
   <p><b>Key guide</b> estimates a major or minor key from the full mix. The percentage counts displayed pitches in that scale, including repeats. Gold underlines flag exceptions for review. Passing tones, bends and key changes can be intentional. A high percentage can still hide wrong octaves or timing. Changing the guide leaves the notes intact.</p>
   <p>Switch between <b>Mix</b>, <b>Stem</b> and <b>Tab</b> at the same time position. Tab plays a simple synthesized tone for each displayed note. It approximates sustain and plays bends as separate pitches.</p>
