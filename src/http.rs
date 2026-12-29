@@ -159,7 +159,7 @@ async fn load(State(app): State<App>, req: Request) -> Data {
         .map_err(Error::internal)?
         .map_err(Error::internal)?;
     let _ = guard.keep();
-    let response = json!({"id":key,"mix":track.mix});
+    let response = json!({"id":key,"mix":track.mix,"title":null});
     app.tracks.lock().unwrap().insert(key, track);
     Ok(Json(response))
 }

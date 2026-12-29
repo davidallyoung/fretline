@@ -56,6 +56,7 @@ try
     var loaded = await Upload(mix);
     string id = loaded.GetProperty("id").GetString()!;
     Require(Guid.TryParseExact(id, "N", out _), "Invalid upload ID");
+    Require(loaded.GetProperty("title").ValueKind == JsonValueKind.Null, "Unexpected file title");
     Match("uploaded mix", loaded.GetProperty("mix"), expected.GetProperty("loaded").GetProperty("mix"));
     Digest("uploadDigest", await Download($"/audio/{id}/mix"));
     string run = "/run/" + id;
