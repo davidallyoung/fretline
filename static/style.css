@@ -21,17 +21,12 @@ header .wrap{height:74px}
 .plain{color:#c1c2ca}
 #guide{margin-left:24px;padding-left:24px;border-left:1px solid var(--border);border-radius:0;font-weight:500}
 .heading{justify-content:space-between;margin:38px 0 24px}
-.imports{display:flex;gap:12px;justify-content:flex-end}
-.imports .secondary{height:44px;font-size:14px;padding:0 18px}
-#youtube svg{width:21px}
-#linkDialog button{float:none}
-#link{width:100%;margin:8px 0 24px;background:#101113;cursor:text;border:1px solid #46474f;border-radius:8px;padding:12px}
+.rhythmActions{display:flex;gap:12px;justify-content:flex-end}
+.rhythmActions .secondary{height:44px;font-size:14px;padding:0 18px}
 @media(max-width:620px){
-  .heading{align-items:flex-start;flex-direction:column;gap:16px}
-  .imports{width:100%}
-  .imports button{flex:1;white-space:nowrap}
-  #linkDialog{padding:20px}
-  #linkDialog button{padding:0 10px}
+  .heading{align-items:stretch;flex-direction:column;gap:16px}
+  .rhythmActions{width:100%}
+  .rhythmActions button{flex:1;white-space:nowrap}
 }
 h1,h2{margin:0}
 h1{font-size:clamp(26px,3vw,36px);font-weight:650;letter-spacing:-1.45px}

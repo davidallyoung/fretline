@@ -196,49 +196,18 @@ internal static class Smoke
         await page.SetViewportSizeAsync(1440, 990);
         await page.ClickAsync("#restart");
 
-        await page.ClickAsync("#youtube");
-        await Expect(page.Locator("#linkDialog")).ToContainTextAsync("authorize the download");
-        await page.Locator("#linkDialog").ScreenshotAsync(new() { Path = Path.Combine(output, "import.png") });
-        await page.FillAsync("#link", "https://www.youtube.com/playlist?list=example");
+        await Expect(page.Locator(".heading button")).ToHaveTextAsync("Load song");
+        var picker = await page.RunAndWaitForFileChooserAsync(() => page.ClickAsync("#load"));
         var rejected = await page.RunAndWaitForResponseAsync(
-            () => page.ClickAsync("#linkForm button[type=submit]"), r => r.Url.EndsWith("/load"));
-        Check(rejected.Status == 400, "Playlist should be rejected.");
+            () => picker.SetFilesAsync(new FilePayload
+                { Name = "invalid.wav", MimeType = "audio/wav", Buffer = "invalid wave"u8.ToArray() }),
+            r => r.Url.EndsWith("/load"));
+        Check(rejected.Status == 400, "Malformed audio should be rejected.");
         errors.Remove($"400 {rejected.Url}");
-        await Expect(page.Locator("#notice")).ToContainTextAsync("one YouTube video");
+        await Expect(page.Locator("#notice")).ToContainTextAsync("Could not read that song");
+        await Expect(page.Locator("#title")).ToHaveTextAsync("Night Drive");
         await Expect(page.Locator("#export")).ToBeEnabledAsync();
-        if (Environment.GetEnvironmentVariable("FRETLINE_TEST_YOUTUBE") is { Length: > 0 } link)
-        {
-            await page.ClickAsync("#youtube");
-            await page.FillAsync("#link", link);
-            var imported = await page.RunAndWaitForResponseAsync(
-                () => page.ClickAsync("#linkForm button[type=submit]"), r => r.Url.EndsWith("/load"),
-                new() { Timeout = 315000 });
-            if (!imported.Ok)
-                throw new InvalidDataException($"YouTube import returned {imported.Status} {await imported.TextAsync()}");
-            var track = await imported.JsonAsync() ?? throw new InvalidDataException("No YouTube track.");
-            string id = track.GetProperty("id").GetString()!;
-            string title = track.GetProperty("title").GetString()!;
-            double seconds = track.GetProperty("mix").GetProperty("duration").GetDouble();
-            Check(!string.IsNullOrWhiteSpace(title) && seconds is >= 1 and <= 600, "Invalid imported recording.");
-            await Expect(page.Locator("#split")).ToBeVisibleAsync();
-            await Expect(page.Locator("#title")).ToHaveTextAsync(title);
-            await page.WaitForFunctionAsync("""
-                ({id,seconds}) => {
-                    const audio = document.querySelector('audio');
-                    return audio.currentSrc.endsWith('/audio/' + id + '/mix') &&
-                        audio.readyState >= 1 && Math.abs(audio.duration - seconds) < .05;
-                }
-                """, new { id, seconds });
-            Console.WriteLine($"Imported and loaded {seconds:F3} seconds of YouTube audio.");
-            await Expect(page.Locator("#meta")).ToContainTextAsync("YouTube");
-            await page.ClickAsync("#split");
-            await Expect(page.Locator("#generate")).ToBeEnabledAsync(new() { Timeout = 180000 });
-            await page.ClickAsync("#generate");
-            await Workflow.Frame(page, Workflow.Rendered);
-            Check((await page.GetAttributeAsync("#stem", "href"))?.StartsWith($"/audio/{id}/mega/") == true,
-                "Generated tab used a different track.");
-            await Reset(page);
-        }
+        await page.ScreenshotAsync(new() { Path = Path.Combine(output, "invalid-file.png") });
     }
 
     private static async Task Metronome(IPage page, string output)

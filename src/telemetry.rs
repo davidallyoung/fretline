@@ -340,7 +340,6 @@ fn timing(data: &Value) -> Option<(&str, Duration, bool)> {
         action,
         "open"
             | "import"
-            | "youtube"
             | "split"
             | "tab"
             | "render"
